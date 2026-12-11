@@ -2,9 +2,9 @@
 
 ## 📥 Télécharger l'app (APK signé, prêt à installer)
 
-👉 **Google Drive** : dossier [**CarteSignal**](https://drive.google.com/drive/folders/1QOL6xqEEwnfphu5JKZyA5XkEVBUCqDQ9) — l'APK est découpé en 17 parties `CarteSignal-1.0.apk.part-00…16` (voir `LISEZMOI-reassembler.txt` dans le dossier : `cat CarteSignal-1.0.apk.part-* > CarteSignal-1.0.apk`).
+👉 **Google Drive** : dossier [**version**](https://drive.google.com/drive/folders/1V1xclnnk41jXvM3mVqDaKMiemuyBvUsk) (dans le dossier CarteSignal) — contient **un seul fichier** : `CarteSignal-1.0.apk` (5 863 843 octets, APK signé prêt à installer).
 
-👉 Lien direct GitHub (dès que l'APK sera poussé dans `apk/`) : `https://github.com/happybug01/CarteSignal/raw/main/apk/CarteSignal-1.0.apk`
+👉 Lien de téléchargement direct : `https://drive.usercontent.google.com/download?id=1tHBxIU-bLBKIAHnkF9D-192S2eJAJGvN&export=download&confirm=t`
 
 SHA-256 : `b2d6f7ced393a74c94627f02e71f745bd28c1cfab5f18d147f92419fc3dd6cc9` — taille 5 863 843 octets. Autorise « Installer des applications inconnues ».
 

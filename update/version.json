@@ -1,7 +1,7 @@
 {
   "versionCode": 1,
   "versionName": "1.0",
-  "apkUrl": "https://github.com/happybug01/CarteSignal/raw/main/apk/CarteSignal-1.0.apk",
+  "apkUrl": "https://drive.usercontent.google.com/download?id=1tHBxIU-bLBKIAHnkF9D-192S2eJAJGvN&export=download&confirm=t",
   "sha256": "b2d6f7ced393a74c94627f02e71f745bd28c1cfab5f18d147f92419fc3dd6cc9",
   "notes": "Version initiale : sessions temps réel + collecte continue adaptative, 2 vues de carte, cartes MBTiles 100 % hors ligne, thème clair/sombre auto ou manuel, mises à jour intégrées.",
   "sizeBytes": 5863843
