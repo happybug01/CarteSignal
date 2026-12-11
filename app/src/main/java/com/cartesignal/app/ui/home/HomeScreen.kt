@@ -145,14 +145,14 @@ fun HomeScreen(app: SignalMapApp, onOpenSession: () -> Unit) {
 
     // ---- Session transport en cours : ligne + événements + position interpolée ----
     LaunchedEffect(act?.id, act?.mode) {
-        if (act != null && act.mode == SessionMode.TRANSPORT) vm.watchTransportEvents(act.id)
+        if (act != null && (act.mode == SessionMode.TRANSPORT || act.mode == SessionMode.TRANSPORT_AUTO)) vm.watchTransportEvents(act.id)
     }
     val transportLine = remember(act?.transportLineId) {
-        if (act?.mode == SessionMode.TRANSPORT) TransportData.lineById(context, act.transportLineId) else null
+        if (act?.mode == SessionMode.TRANSPORT || act?.mode == SessionMode.TRANSPORT_AUTO) TransportData.lineById(context, act.transportLineId) else null
     }
     val livePosition = remember(transportLine, transportEvents, now, act?.mode) {
         val line = transportLine
-        if (line != null && act?.mode == SessionMode.TRANSPORT && transportEvents.isNotEmpty()) {
+        if (line != null && (act?.mode == SessionMode.TRANSPORT || act?.mode == SessionMode.TRANSPORT_AUTO) && transportEvents.isNotEmpty()) {
             TransportData.positionAt(line, transportEvents, now)
         } else null
     }

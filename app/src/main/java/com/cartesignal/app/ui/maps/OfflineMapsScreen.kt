@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -199,6 +200,19 @@ private fun DownloadDialog(
     var latText by remember { mutableStateOf("") }
     var lonText by remember { mutableStateOf("") }
     var radius by remember { mutableStateOf(5f) }
+
+    // Pré-remplissage : position GPS actuelle si dispo, sinon centre de Paris — le bouton est actif tout de suite.
+    LaunchedEffect(Unit) {
+        val loc = withContext(Dispatchers.IO) {
+            try {
+                if (com.cartesignal.app.ui.components.hasRequiredPermissions(context)) {
+                    LocationTracker(context).lastKnown()
+                } else null
+            } catch (_: Exception) { null }
+        }
+        latText = "%.6f".format(loc?.latitude ?: 48.8566)
+        lonText = "%.6f".format(loc?.longitude ?: 2.3522)
+    }
 
     val lat = latText.toDoubleOrNull()
     val lon = lonText.toDoubleOrNull()

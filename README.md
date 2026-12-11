@@ -6,7 +6,8 @@
 
 | Version | Fichier | Taille | SHA-256 | Lien direct |
 |---|---|---|---|---|
-| **1.1** (à jour) | `CarteSignal-1.1.apk` | 6 177 626 o | `eb3ef8e1524f332fa2ce44d7051bfaf5d956021ad9ae23421bbc13554e330dff` | [télécharger](https://drive.usercontent.google.com/download?id=1VysjnguFfE9_zFssK5m3sk6cSo3ZcbQf&export=download&confirm=t) |
+| **1.2** (à jour) | `CarteSignal-1.2.apk` | 6 177 626 o | `8f71dc0306280fabf2defd1cf839c55009fed6d0ec5dea68a97741024ad5f160` | [télécharger](https://drive.usercontent.google.com/download?id=1uPT6hvMJLiuN6wbIH14RmHyGjSPc0W5c&export=download&confirm=t) |
+| 1.1 (archive) | `CarteSignal-1.1.apk` | 6 177 626 o | `eb3ef8e1524f332fa2ce44d7051bfaf5d956021ad9ae23421bbc13554e330dff` | [télécharger](https://drive.usercontent.google.com/download?id=1VysjnguFfE9_zFssK5m3sk6cSo3ZcbQf&export=download&confirm=t) |
 | 1.0 (archive) | `CarteSignal-1.0.apk` | 5 863 843 o | `b2d6f7ced393a74c94627f02e71f745bd28c1cfab5f18d147f92419fc3dd6cc9` | [télécharger](https://drive.usercontent.google.com/download?id=1zau0XIrw5hMsXi2wfJFQVRha0NC7rbay&export=download&confirm=t) |
 
 Autorise « Installer des applications inconnues » pour installer l'APK.
@@ -26,7 +27,8 @@ Design minimaliste (Jetpack Compose / Material 3), thème **clair/sombre automat
 | Mode | Déclenchement | Fréquence | Usage |
 |---|---|---|---|
 | **Session GPS** | manuel (bouton Démarrer / Terminer) | continu : GPS 1 s + échantillon toutes les 1–10 s | trajet précis et fiable |
-| **Session Transport** | manuel, mode « Transport (métro/RER) » + choix de la ligne | échantillon toutes les 1–10 s, position **interpolée entre stations** | métro/RER (tunnels sans GPS) : « ↓ arrivée » / « ↑ départ » à chaque station, le tronçon est tracé sur la carte (distance × temps) |
+| **Session Transport — manuel** | manuel, mode « Transport (métro/RER) » + choix de la ligne | échantillon toutes les 1–10 s, position **interpolée entre stations** | « ↓ arrivée » / « ↑ départ » à chaque station, le tronçon est tracé sur la carte (distance × temps) |
+| **Session Transport — auto** | idem, sous-mode « Auto » | idem | détection **automatique** des stations quand le GPS se rafraîchit en gare (rayon 80 m) — mêmes calculs d'interpolation |
 | **Continu** | interrupteur dans Réglages, reste actif | adaptatif : **5 min** en mouvement → jusqu'à **60 min** au repos (capteur « significant motion ») | couverture large, en arrière-plan |
 
 ## Ce qui est enregistré
@@ -43,7 +45,11 @@ Design minimaliste (Jetpack Compose / Material 3), thème **clair/sombre automat
 
 ## Transport (métro / RER d'Île-de-France)
 
-Dans les tunnels le GPS ne passe pas : au démarrage d'une session, choisis **« Transport (métro / RER) »** puis ta ligne (métro M1–M14, RER A–E, Transilien — données embarquées, 100 % hors ligne). Pendant le trajet, indique **« ↓ arrivée »** et **« ↑ départ »** à chaque station : entre deux stations, ta position est **interpolée le long de la ligne** (durée du tronçon × distance) et le tracé apparaît sur la carte. Si un fix GPS frais est disponible (quai aérien), il sert d'ancre.
+Dans les tunnels le GPS ne passe pas : au démarrage d'une session, choisis **« Transport (métro / RER) »** puis ta ligne (métro M1–M14, RER A–E, Transilien — données embarquées, 100 % hors ligne). Deux sous-modes :
+- **Manuel** : indique **« ↓ arrivée »** et **« ↑ départ »** à chaque station.
+- **Auto** : quand le GPS se rafraîchit près d'une station (gare aérienne, rayon 80 m), l'arrivée/départ est **détecté automatiquement**.
+
+Dans les deux cas, entre deux stations ta position est **interpolée le long de la ligne** (durée du tronçon × distance) et le tracé apparaît sur la carte. Si un fix GPS frais est disponible (quai aérien), il sert d'ancre.
 
 ## Les deux cartes
 
@@ -58,7 +64,7 @@ Chaque session terminée : **kilomètres parcourus**, durée, nombre de points, 
 
 ## Cartes hors ligne
 
-Onglet **Cartes** : télécharge une zone (centre + rayon 1–50 km, zooms 12–17) → tuiles OpenStreetMap écrites en **MBTiles local** ; la carte active s'affiche ensuite **sans aucune connexion**.
+Onglet **Cartes** : « Télécharger une zone » est **prêt à l'emploi** (centre pré-rempli avec ta position GPS actuelle, bouton actif immédiatement) ; choisis un rayon 1–50 km, zooms 12–17 → tuiles OpenStreetMap écrites en **MBTiles local** ; la carte active s'affiche ensuite **sans aucune connexion**.
 
 ## Thème clair / sombre
 
@@ -95,7 +101,9 @@ Position fine (et arrière-plan pour le mode continu), notifications, Wi-Fi (NEA
 ## Tests effectués (émulateur Android 15)
 
 - Fausses positions GPS (`adb emu geo fix`) à Paris, Lyon, Marseille, Lille, Bordeaux → trajet tracé, **11 053,8 km** calculés en haversine
-- Mode Transport émulé sur la ligne M1 (Château de Vincennes → Bérault → Saint-Mandé → Reuilly-Diderot) : 7 événements arrivée/départ, 135 points, **4,06 km** interpolés entre stations (vérifié en base Room)
+- Mode Transport manuel émulé sur la M1 (Château de Vincennes → Bérault → Saint-Mandé → Reuilly-Diderot) : 7 événements, 135 points, **4,06 km** interpolés (vérifié en base Room)
+- Mode Transport **auto** émulé (fix GPS à Gare de Lyon puis Bastille) : 3 événements détectés automatiquement, **1,02 km** (vérifié en base Room)
+- Téléchargement de carte testé : MBTiles valide, 200 tuiles PNG réelles écrites, bouton actif dès l'ouverture du dialogue (position pré-remplie), annulation propre (fichier partiel supprimé)
 - Point bleu « ma position » + bouton centrer vérifiés à l'ouverture de l'app
 - Fausse intensité cellulaire (`gsm signal 25 2` via la console émulateur) → niveau de barres lu par l'app (le libellé de technologie 5G/4G/3G nécessite un vrai modem : l'émulateur n'expose pas le RAT via l'API publique, `allCellInfo` y est vide)
 - Mode continu : alarme déclenchée, échantillons « BACKGROUND » enregistrés, intervalle ré-adapté

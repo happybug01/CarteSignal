@@ -99,7 +99,7 @@ fun SessionDetailScreen(app: SignalMapApp, id: Long, onBack: () -> Unit) {
     }
     val s = session!!
     val tline = remember(s.mode, s.transportLineId) {
-        if (s.mode == SessionMode.TRANSPORT) TransportData.lineById(context, s.transportLineId) else null
+        if (s.mode == SessionMode.TRANSPORT || s.mode == SessionMode.TRANSPORT_AUTO) TransportData.lineById(context, s.transportLineId) else null
     }
     val stats = remember(samples) { Stats.compute(samples) }
     val date = SimpleDateFormat("dd MMM yyyy • HH:mm", Locale.FRANCE).format(Date(s.startedAt))
@@ -132,13 +132,13 @@ fun SessionDetailScreen(app: SignalMapApp, id: Long, onBack: () -> Unit) {
             }
 
             // Mode de la session
-            if (s.mode == SessionMode.TRANSPORT) {
+            if (s.mode == SessionMode.TRANSPORT || s.mode == SessionMode.TRANSPORT_AUTO) {
                 Card(shape = RoundedCornerShape(20.dp)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.DirectionsTransit, null, tint = MaterialTheme.colorScheme.primary)
                             Text(
-                                "  Session transport${s.transportLineName?.let { " — ligne $it" } ?: ""}",
+                                "  Session transport${s.transportLineName?.let { " — ligne $it" } ?: ""}${if (s.mode == SessionMode.TRANSPORT_AUTO) " (auto)" else " (manuel)"}",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold
                             )

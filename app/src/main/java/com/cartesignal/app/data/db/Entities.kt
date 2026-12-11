@@ -13,7 +13,8 @@ object Source {
 /** Mode de localisation d'une session. */
 object SessionMode {
     const val GPS = "GPS"           // GPS classique
-    const val TRANSPORT = "TRANSPORT" // métro/RER : interpolation entre stations
+    const val TRANSPORT = "TRANSPORT" // métro/RER manuel : l'utilisateur indique les stations
+    const val TRANSPORT_AUTO = "TRANSPORT_AUTO" // métro/RER auto : détection des stations via les fix GPS
 }
 
 @Entity(tableName = "sessions")

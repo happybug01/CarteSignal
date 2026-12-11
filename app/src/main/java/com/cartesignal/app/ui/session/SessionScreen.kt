@@ -118,6 +118,7 @@ fun SessionScreen(app: SignalMapApp) {
     var name by remember { mutableStateOf(SessionService.defaultName()) }
     var permsGranted by remember { mutableStateOf(hasRequiredPermissions(context)) }
     var mode by remember { mutableStateOf(SessionMode.GPS) }
+    val isTransport = mode == SessionMode.TRANSPORT || mode == SessionMode.TRANSPORT_AUTO
     var showLinePicker by remember { mutableStateOf(false) }
     var selectedLine by remember { mutableStateOf<TransportData.Line?>(null) }
     val lines = remember { TransportData.load(context) }
@@ -188,11 +189,26 @@ fun SessionScreen(app: SignalMapApp) {
                                 Text("GPS classique")
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                RadioButton(selected = mode == SessionMode.TRANSPORT, onClick = { mode = SessionMode.TRANSPORT })
+                                RadioButton(
+                                    selected = mode == SessionMode.TRANSPORT || mode == SessionMode.TRANSPORT_AUTO,
+                                    onClick = { mode = SessionMode.TRANSPORT }
+                                )
                                 Text("Transport (métro / RER)")
                             }
                         }
-                        if (mode == SessionMode.TRANSPORT) {
+                        if (isTransport) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(selected = mode == SessionMode.TRANSPORT, onClick = { mode = SessionMode.TRANSPORT })
+                                    Text("Manuel : j'indique les stations")
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(selected = mode == SessionMode.TRANSPORT_AUTO, onClick = { mode = SessionMode.TRANSPORT_AUTO })
+                                    Text("Auto : détection GPS en station")
+                                }
+                            }
+                        }
+                        if (isTransport) {
                             Text(
                                 "Le GPS ne passe pas dans les tunnels : choisis ta ligne, puis indique « arrivée » et « départ » à chaque station. Entre deux stations, ta position est interpolée sur la carte (un fix GPS récent sert d'ancre s'il y en a un).",
                                 style = MaterialTheme.typography.bodySmall,
@@ -209,7 +225,7 @@ fun SessionScreen(app: SignalMapApp) {
                         Button(
                             onClick = {
                                 if (permsGranted) {
-                                    if (mode == SessionMode.TRANSPORT && selectedLine == null) {
+                                    if (isTransport && selectedLine == null) {
                                         showLinePicker = true
                                     } else {
                                         SessionService.start(
@@ -325,7 +341,7 @@ fun SessionScreen(app: SignalMapApp) {
                 }
 
                 // ---- Panneau transport (métro/RER) ----
-                if (act.mode == SessionMode.TRANSPORT) {
+                if (act.mode == SessionMode.TRANSPORT || act.mode == SessionMode.TRANSPORT_AUTO) {
                     val line = remember(act.transportLineId) { TransportData.lineById(context, act.transportLineId) }
                     Card(shape = RoundedCornerShape(24.dp)) {
                         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -346,12 +362,20 @@ fun SessionScreen(app: SignalMapApp) {
                                 }
                                 Text("${events.size} arrêts", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Text(
-                                "À chaque station : touche « ↓ arrivée » quand le véhicule entre en gare, « ↑ départ » quand il repart. Entre les deux, la position est interpolée sur la carte.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (line != null) {
+                            if (act.mode == SessionMode.TRANSPORT_AUTO) {
+                                Text(
+                                    "Mode auto : quand le GPS se rafraîchit près d'une station (gare aérienne), l'arrivée/départ est détecté automatiquement et la position est interpolée entre les stations comme en mode manuel.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                Text(
+                                    "À chaque station : touche « ↓ arrivée » quand le véhicule entre en gare, « ↑ départ » quand il repart. Entre les deux, la position est interpolée sur la carte.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (line != null && act.mode == SessionMode.TRANSPORT) {
                                 val scope = rememberCoroutineScope()
                                 val lastIdx = events.lastOrNull()?.stationIndex ?: -1
                                 LazyColumn(

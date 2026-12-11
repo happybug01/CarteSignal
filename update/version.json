@@ -1,8 +1,8 @@
 {
-  "versionCode": 2,
-  "versionName": "1.1",
-  "apkUrl": "https://drive.usercontent.google.com/download?id=1VysjnguFfE9_zFssK5m3sk6cSo3ZcbQf&export=download&confirm=t",
-  "sha256": "eb3ef8e1524f332fa2ce44d7051bfaf5d956021ad9ae23421bbc13554e330dff",
-  "notes": "v1.1 : mode Transport (métro/RER Île-de-France) avec interpolation de position entre stations, position « tu es ici » sur la carte + bouton centrer.",
+  "versionCode": 3,
+  "versionName": "1.2",
+  "apkUrl": "https://drive.usercontent.google.com/download?id=1uPT6hvMJLiuN6wbIH14RmHyGjSPc0W5c&export=download&confirm=t",
+  "sha256": "8f71dc0306280fabf2defd1cf839c55009fed6d0ec5dea68a97741024ad5f160",
+  "notes": "v1.2 : téléchargement de cartes hors ligne réparé (bouton actif, position pré-remplie), mode Transport « Auto » (détection des stations via GPS, mêmes calculs d'interpolation).",
   "sizeBytes": 6177626
 }

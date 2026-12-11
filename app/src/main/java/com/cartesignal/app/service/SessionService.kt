@@ -61,6 +61,8 @@ class SessionService : Service() {
     private var sessionMode = SessionMode.GPS
     private var transportLine: TransportData.Line? = null
     private val transportEvents = java.util.concurrent.CopyOnWriteArrayList<com.cartesignal.app.data.db.TransportEventEntity>()
+    /** Détection auto (TRANSPORT_AUTO) : dernière station détectée via GPS. */
+    private var lastAutoStation: Int = -1
     private var lastLat = Double.NaN
     private var lastLon = Double.NaN
     private var lastSampleAt = 0L
@@ -96,8 +98,9 @@ class SessionService : Service() {
             app.repo.startSession(name, mode, lineId, lineName)
         }
         app.prefs.edit().putLong(KEY_RUNNING_SESSION, sessionId).apply()
-        if (mode == SessionMode.TRANSPORT) {
+        if (mode == SessionMode.TRANSPORT || mode == SessionMode.TRANSPORT_AUTO) {
             transportLine = TransportData.lineById(this, lineId)
+            lastAutoStation = -1
             transportEvents.clear()
             scope.launch {
                 app.repo.transportEventsBySessionFlow(sessionId).collect { evs ->
@@ -116,6 +119,7 @@ class SessionService : Service() {
         tracker!!.start(1000L, 1f) { loc ->
             lastLocation = loc
             mockGps?.push(loc)
+            if (sessionMode == SessionMode.TRANSPORT_AUTO) autoDetectStation(loc)
         }
 
         if (app.repo.mockGpsEnabled) {
@@ -136,6 +140,54 @@ class SessionService : Service() {
             }
             handler?.postDelayed(this, 1000)
         }
+    }
+
+    /**
+     * Mode TRANSPORT_AUTO : quand un fix GPS frais arrive près d'une station de la ligne
+     * (typiquement quand le métro/RER entre en gare aérienne), on enregistre automatiquement
+     * les événements arrivée/départ — les mêmes calculs d'interpolation s'appliquent ensuite.
+     */
+    private fun autoDetectStation(loc: android.location.Location) {
+        val line = transportLine ?: return
+        if (sessionId <= 0) return
+        val now = System.currentTimeMillis()
+        if (now - loc.time > 20_000) return // fix pas assez frais
+        var bestIdx = -1
+        var bestDist = Double.MAX_VALUE
+        for ((idx, st) in line.stations.withIndex()) {
+            val d = com.cartesignal.app.stats.Stats.haversineMeters(loc.latitude, loc.longitude, st.lat, st.lon)
+            if (d < bestDist) { bestDist = d; bestIdx = idx }
+        }
+        if (bestIdx >= 0 && bestDist <= ARRIVE_RADIUS_M) {
+            if (bestIdx != lastAutoStation) {
+                val prev = lastAutoStation
+                lastAutoStation = bestIdx
+                scope.launch {
+                    if (prev >= 0) insertAutoEvent(prev, "DEPART", now - 1000)
+                    insertAutoEvent(bestIdx, "ARRIVE", now)
+                }
+            }
+        } else if (lastAutoStation >= 0 && bestDist > DEPART_RADIUS_M) {
+            val prev = lastAutoStation
+            lastAutoStation = -1
+            scope.launch { insertAutoEvent(prev, "DEPART", now) }
+        }
+    }
+
+    private suspend fun insertAutoEvent(stationIdx: Int, kind: String, ts: Long) {
+        val line = transportLine ?: return
+        val st = line.stations.getOrNull(stationIdx) ?: return
+        app.repo.addTransportEvent(
+            com.cartesignal.app.data.db.TransportEventEntity(
+                sessionId = sessionId,
+                timestamp = ts,
+                stationIndex = stationIdx,
+                stationName = st.name,
+                lat = st.lat,
+                lon = st.lon,
+                kind = kind
+            )
+        )
     }
 
     /**
@@ -173,7 +225,7 @@ class SessionService : Service() {
         var lon: Double
         var accuracy: Float? = null
         var speedKmh: Float? = null
-        if (sessionMode == SessionMode.TRANSPORT) {
+        if (sessionMode == SessionMode.TRANSPORT || sessionMode == SessionMode.TRANSPORT_AUTO) {
             val line = transportLine
             if (line != null) {
                 val pos = freshLoc?.let { it.latitude to it.longitude }
@@ -317,6 +369,10 @@ class SessionService : Service() {
         const val EXTRA_LINE_ID = "extra_line_id"
         const val EXTRA_LINE_NAME = "extra_line_name"
         const val NOTIF_ID = 4101
+        /** Rayon de détection d'une station en mode auto (m). */
+        const val ARRIVE_RADIUS_M = 80.0
+        /** Au-delà, on considère qu'on a quitté la station (m). */
+        const val DEPART_RADIUS_M = 150.0
         const val KEY_RUNNING_SESSION = "running_session_id"
 
         fun start(
