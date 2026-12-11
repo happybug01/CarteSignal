@@ -2,9 +2,11 @@
 
 ## 📥 Télécharger l'app (APK signé, prêt à installer)
 
-👉 [**CarteSignal-1.0.apk**](https://github.com/happybug01/CarteSignal/raw/main/apk/CarteSignal-1.0.apk) — puis autorise « Installer des applications inconnues » pour CarteSignal.
+👉 **Google Drive** : dossier [**CarteSignal**](https://drive.google.com/drive/folders/1QOL6xqEEwnfphu5JKZyA5XkEVBUCqDQ9) — l'APK est découpé en 17 parties `CarteSignal-1.0.apk.part-00…16` (voir `LISEZMOI-reassembler.txt` dans le dossier : `cat CarteSignal-1.0.apk.part-* > CarteSignal-1.0.apk`).
 
-SHA-256 : `6642727d87910b86bca511f5fee550d563e476a6a9c3dac816a22669764d3a2c`
+👉 Lien direct GitHub (dès que l'APK sera poussé dans `apk/`) : `https://github.com/happybug01/CarteSignal/raw/main/apk/CarteSignal-1.0.apk`
+
+SHA-256 : `b2d6f7ced393a74c94627f02e71f745bd28c1cfab5f18d147f92419fc3dd6cc9` — taille 5 863 843 octets. Autorise « Installer des applications inconnues ».
 
 ![CarteSignal — accueil clair](docs/screenshot_home_light.png) ![CarteSignal — accueil sombre](docs/screenshot_home_dark.png)
 
