@@ -1,0 +1,121 @@
+# CarteSignal
+
+## 📥 Télécharger l'app (APK signé, prêt à installer)
+
+👉 [**CarteSignal-1.0.apk**](https://github.com/happybug01/CarteSignal/raw/main/apk/CarteSignal-1.0.apk) — puis autorise « Installer des applications inconnues » pour CarteSignal.
+
+SHA-256 : `6642727d87910b86bca511f5fee550d563e476a6a9c3dac816a22669764d3a2c`
+
+![CarteSignal — accueil clair](docs/screenshot_home_light.png) ![CarteSignal — accueil sombre](docs/screenshot_home_dark.png)
+
+Application Android **100 % locale et hors connexion** qui crée **ta propre carte de couverture réseau cellulaire** autour de toi.
+
+Design minimaliste (Jetpack Compose / Material 3), thème **clair/sombre automatique (système) ou manuel**, données stockées uniquement sur l'appareil (Room), cartes téléchargeables hors ligne (MBTiles + osmdroid), **mises à jour intégrées** depuis ton dépôt GitHub.
+
+| | |
+|---|---|
+| ![session en cours](docs/screenshot_session.png) | ![détail d'une session](docs/screenshot_session_detail.png) |
+
+## Les deux modes
+
+| Mode | Déclenchement | Fréquence | Usage |
+|---|---|---|---|
+| **Session** | manuel (bouton Démarrer / Terminer) | continu : GPS 1 s + échantillon toutes les 1–10 s | trajet précis et fiable |
+| **Continu** | interrupteur dans Réglages, reste actif | adaptatif : **5 min** en mouvement → jusqu'à **60 min** au repos (capteur « significant motion ») | couverture large, en arrière-plan |
+
+## Ce qui est enregistré
+
+- **Position GPS** (coordonnées, précision, vitesse)
+- **Signal cellulaire** : technologie (5G, 4G+, 4G, 3G, 2G), barres, dBm, RSRQ, SNR, opérateur, MCC-MNC, CID/TAC, itinérance
+- **Scans Wi-Fi** (SSID, BSSID, fréquence, niveau) toutes les 30 s en session
+- **Scans Bluetooth BLE** (nom, adresse, RSSI, type) toutes les 60 s en session
+- **Batterie** au moment de chaque point
+
+## Les deux cartes
+
+- **Vue « Sessions »** : trajets des sessions, tracés colorés par technologie — propre et fiable
+- **Vue « Tout »** : sessions + points de la collecte continue — couverture plus large
+
+Légende : 5G = vert émeraude, 4G+ = vert, 4G = ambre, 3G = orange, 2G = rouge, aucun = gris. Un appui sur un point affiche sa fiche détaillée.
+
+## Onglet Sessions
+
+Chaque session terminée : **kilomètres parcourus**, durée, nombre de points, signal moyen, technologie dominante, répartition par technologie, réseaux Wi-Fi et appareils Bluetooth croisés, tracé sur la carte, export **GeoJSON**.
+
+## Cartes hors ligne
+
+Onglet **Cartes** : télécharge une zone (centre + rayon 1–50 km, zooms 12–17) → tuiles OpenStreetMap écrites en **MBTiles local** ; la carte active s'affiche ensuite **sans aucune connexion**.
+
+## Thème clair / sombre
+
+Réglages → Apparence : **Système** (suit automatiquement le thème de l'OS), **Clair** ou **Sombre** (forçage manuel).
+
+## Mises à jour intégrées
+
+Réglages → Mises à jour affiche la **version actuelle** et indique si l'app est **à jour** ou si une **mise à jour est disponible**.
+
+Publication côté GitHub : à chaque release, mets à jour `update/version.json` (sur la branche main, en raw) et publie l'APK en release :
+
+```json
+{
+  "versionCode": 2,
+  "versionName": "1.1",
+  "apkUrl": "https://github.com/USER/CarteSignal/releases/download/v1.1/app-release.apk",
+  "sha256": "<empreinte sha256 de l'apk, optionnelle mais recommandée>",
+  "notes": "Nouveautés…",
+  "sizeBytes": 59000000
+}
+```
+
+L'app télécharge l'APK (avec progression), **vérifie le SHA-256** si fourni, l'installe via le `PackageInstaller` système (autorise « sources inconnues » si demandé), puis **une fois l'installation vérifiée, supprime l'ancien APK téléchargé**. L'URL du JSON est modifiable dans les réglages.
+
+## Mode « GPS pour l'OS » (session)
+
+Réglages → active **« position fictive »** : pendant une session, ta position est poussée dans le fournisseur GPS de test d'Android.
+> Android 6+ : à activer une fois dans *Options développeur → Application de position fictive → CarteSignal*.
+
+## Permissions
+
+Position fine (et arrière-plan pour le mode continu), notifications, Wi-Fi (NEARBY_WIFI_DEVICES), Bluetooth (BLUETOOTH_SCAN/CONNECT), installation de packages (mises à jour).
+
+## Tests effectués (émulateur Android 15)
+
+- Fausses positions GPS (`adb emu geo fix`) à Paris, Lyon, Marseille, Lille, Bordeaux → trajet tracé, **11 053,8 km** calculés en haversine
+- Fausse intensité cellulaire (`gsm signal 25 2` via la console émulateur) → niveau de barres lu par l'app (le libellé de technologie 5G/4G/3G nécessite un vrai modem : l'émulateur n'expose pas le RAT via l'API publique, `allCellInfo` y est vide)
+- Mode continu : alarme déclenchée, échantillons « BACKGROUND » enregistrés, intervalle ré-adapté
+- Thème sombre auto (suivi système) + forçage manuel clair/sombre
+- Session interrompue par kill du process → finalisée automatiquement au redémarrage
+
+## Build
+
+```bash
+./gradlew :app:assembleDebug
+```
+
+- minSdk 29, targetSdk 35 — Kotlin 2.1 + Jetpack Compose (BOM 2025.02), Room (KSP), osmdroid 6.1.20
+- Aucune dépendance Google Play Services : localisation via `LocationManager` système, fonctionne hors connexion
+
+## Structure
+
+```
+app/src/main/java/com/cartesignal/app/
+├── SignalMapApp.kt          # init osmdroid, canaux, graphe d'objets, mode de thème
+├── data/                    # Room (sessions, échantillons, wifi, bt, cartes) + Repo + préférences
+├── signal/                  # lecture cellule (TelephonyManager) + replis, couleurs des technos
+├── scan/                    # scans Wi-Fi + Bluetooth BLE
+├── loc/                     # LocationManager (GPS/réseau) + fournisseur GPS fictif (mock)
+├── service/                 # SessionService (premier plan) + collecte de fond adaptative (alarme + capteur)
+├── maps/                    # téléchargement de tuiles OSM -> MBTiles (hors ligne)
+├── update/                  # mises à jour intégrées : check JSON, download + SHA-256, PackageInstaller, nettoyage
+├── stats/                   # haversine, km, durées, agrégats
+├── export/                  # GeoJSON + partage
+└── ui/                      # Compose : Carte, Session, Sessions, Cartes, Réglages
+```
+
+## Sécurité & confidentialité
+
+- `allowBackup="false"` : l'historique de localisation précise et les scans Wi-Fi/Bluetooth ne quittent jamais l'appareil (pas de sauvegarde cloud/adb).
+- Composants non exportés (service, récepteurs, FileProvider à paths restreints) ; seul `BootReceiver` est exporté, sur le broadcast protégé `BOOT_COMPLETED`.
+- Canal de mise à jour : **HTTPS obligatoire**, plafonds de taille (1 Mo pour le JSON, 300 Mo pour l'APK), vérification **SHA-256** si fournie, installation via `PackageInstaller` (Android exige la même signature que l'app installée), puis suppression de l'ancien APK après vérification.
+- Tout le SQL passe par Room (requêtes paramétrées) ou `execSQL` à paramètres liés ; les noms de fichiers sont assainis.
+- Aucune donnée envoyée ailleurs que : tuiles OSM (téléchargement de cartes) et le `version.json`/APK de mise à jour que tu configures.

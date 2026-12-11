@@ -1,0 +1,92 @@
+package com.cartesignal.app.data.db
+
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/** Source d'un échantillon de signal. */
+object Source {
+    const val SESSION = "SESSION"       // session manuelle (trajet continu)
+    const val BACKGROUND = "BACKGROUND" // collecte en continu espacée
+}
+
+@Entity(tableName = "sessions")
+data class SessionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val startedAt: Long,
+    val endedAt: Long? = null,
+    val active: Boolean = true,
+    val distanceMeters: Double = 0.0,
+    val pointCount: Int = 0,
+    val avgDbm: Int? = null,
+    /** JSON compact : {"5G":12,"4G":40,...} */
+    val techBreakdown: String = "{}",
+    val uniqueWifi: Int = 0,
+    val uniqueBt: Int = 0
+)
+
+@Entity(
+    tableName = "samples",
+    indices = [Index("sessionId"), Index("source"), Index("timestamp")]
+)
+data class SampleEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val timestamp: Long,
+    val lat: Double,
+    val lon: Double,
+    val accuracy: Float? = null,
+    val source: String,
+    val sessionId: Long? = null,
+    val tech: String = "AUCUN",
+    val bars: Int = 0,
+    val dbm: Int? = null,
+    val rsrq: Int? = null,
+    val snr: Int? = null,
+    val operator: String? = null,
+    val mccMnc: String? = null,
+    val cellId: Long? = null,
+    val tac: Int? = null,
+    val roaming: Boolean = false,
+    val speedKmh: Float? = null,
+    val batteryLevel: Int? = null,
+    val batteryCharging: Boolean? = null
+)
+
+@Entity(tableName = "wifi_scans", indices = [Index("sessionId")])
+data class WifiScanEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val timestamp: Long,
+    val sessionId: Long? = null,
+    val ssid: String,
+    val bssid: String,
+    val frequencyMhz: Int = 0,
+    val levelDbm: Int = 0,
+    val capabilities: String = ""
+)
+
+@Entity(tableName = "bt_scans", indices = [Index("sessionId")])
+data class BtScanEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val timestamp: Long,
+    val sessionId: Long? = null,
+    val name: String?,
+    val address: String,
+    val rssi: Int = 0,
+    val deviceType: String = ""
+)
+
+@Entity(tableName = "offline_maps")
+data class OfflineMapEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val filePath: String,
+    val centerLat: Double,
+    val centerLon: Double,
+    val radiusKm: Double,
+    val minZoom: Int,
+    val maxZoom: Int,
+    val tileCount: Int = 0,
+    val sizeBytes: Long = 0,
+    val createdAt: Long = 0
+)
