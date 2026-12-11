@@ -64,6 +64,7 @@ import com.cartesignal.app.data.db.SampleEntity
 import com.cartesignal.app.data.db.SessionMode
 import com.cartesignal.app.data.db.TransportEventEntity
 import com.cartesignal.app.service.SessionService
+import com.cartesignal.app.signal.SignalReader
 import com.cartesignal.app.transport.TransportData
 import com.cartesignal.app.stats.Stats
 import com.cartesignal.app.ui.components.PermissionGateCard
@@ -122,6 +123,13 @@ fun SessionScreen(app: SignalMapApp) {
     var showLinePicker by remember { mutableStateOf(false) }
     var selectedLine by remember { mutableStateOf<TransportData.Line?>(null) }
     val lines = remember { TransportData.load(context) }
+    // Opérateur suivi : détection auto (SIM données) + choix manuel parmi les SIM/eSIM actives
+    val operators = remember { SignalReader(context).availableOperators() }
+    var operatorFilter by remember { mutableStateOf<String?>(null) }
+    var showOperatorPicker by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (operatorFilter == null) operatorFilter = SignalReader(context).currentDataOperator()
+    }
     val events by vm.transportEvents.collectAsStateWithLifecycle(emptyList())
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(active?.id) {
@@ -222,6 +230,14 @@ fun SessionScreen(app: SignalMapApp) {
                                 )
                             }
                         }
+                        // Choix de l'opérateur (multi-SIM / eSIM) : détecté auto, modifiable
+                        OutlinedButton(onClick = { showOperatorPicker = true }, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Default.SignalCellularAlt, null)
+                            Text(
+                                "  Opérateur : ${operatorFilter ?: "Tous les réseaux"}",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
                         Button(
                             onClick = {
                                 if (permsGranted) {
@@ -233,14 +249,16 @@ fun SessionScreen(app: SignalMapApp) {
                                             name.ifBlank { SessionService.defaultName() },
                                             mode,
                                             selectedLine?.id,
-                                            selectedLine?.name
+                                            selectedLine?.name,
+                                            operatorFilter
                                         )
                                     }
                                 }
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(56.dp),
+                                .heightIn(min = 56.dp)
+                                .padding(vertical = 8.dp),
                             shape = RoundedCornerShape(999.dp),
                             enabled = permsGranted
                         ) {
@@ -260,6 +278,26 @@ fun SessionScreen(app: SignalMapApp) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                }
+
+                // ---- Sélecteur d'opérateur ----
+                if (showOperatorPicker) {
+                    AlertDialog(
+                        onDismissRequest = { showOperatorPicker = false },
+                        title = { Text("Opérateur suivi") },
+                        text = {
+                            LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                                itemsIndexed(listOf<String?>(null) + operators) { _, op ->
+                                    LineRow2(op ?: "Tous les réseaux", operatorFilter == op) {
+                                        operatorFilter = op; showOperatorPicker = false
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { showOperatorPicker = false }) { Text("Fermer") }
+                        }
+                    )
                 }
 
                 // ---- Sélecteur de ligne de transport ----
@@ -483,7 +521,8 @@ fun SessionScreen(app: SignalMapApp) {
                     onClick = { SessionService.stop(context) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp),
+                        .heightIn(min = 56.dp)
+                        .padding(vertical = 8.dp),
                     shape = RoundedCornerShape(999.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error
@@ -499,6 +538,20 @@ fun SessionScreen(app: SignalMapApp) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun LineRow2(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp)
+    ) {
+        Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        if (selected) Text("✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
     }
 }
 

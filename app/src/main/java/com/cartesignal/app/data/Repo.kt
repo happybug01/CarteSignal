@@ -50,14 +50,16 @@ class Repo(
         name: String,
         mode: String = SessionMode.GPS,
         transportLineId: String? = null,
-        transportLineName: String? = null
+        transportLineName: String? = null,
+        operatorFilter: String? = null
     ): Long = db.sessionDao().insert(
         SessionEntity(
             name = name,
             startedAt = System.currentTimeMillis(),
             mode = mode,
             transportLineId = transportLineId,
-            transportLineName = transportLineName
+            transportLineName = transportLineName,
+            operatorFilter = operatorFilter
         )
     )
 

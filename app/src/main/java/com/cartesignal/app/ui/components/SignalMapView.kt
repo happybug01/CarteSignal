@@ -80,7 +80,9 @@ fun SignalMapView(
     /** Position interpolée en direct pendant une session transport */
     livePosition: Pair<Double, Double>? = null,
     /** Demande de centrage (ex. bouton « ma position ») */
-    centerOn: Pair<Double, Double>? = null
+    centerOn: Pair<Double, Double>? = null,
+    /** Filtre opérateur : si renseigné, seuls les échantillons de cet opérateur sont dessinés */
+    operatorFilter: String? = null
 ) {
     val context = LocalContext.current
     val mapRef = remember { mutableStateOf<MapView?>(null) }
@@ -154,18 +156,22 @@ fun SignalMapView(
     LaunchedEffect(
         mapRef.value, sessions, sessionSamples, backgroundSamples,
         showSessionsOnly, focusSessionId, myLocation, transportLine,
-        transportEvents, livePosition
+        transportEvents, livePosition, operatorFilter
     ) {
         val mv = mapRef.value ?: return@LaunchedEffect
+        // filtre opérateur (vue Sessions / détail) : null = tous les opérateurs
+        val filtered = if (operatorFilter == null) sessionSamples
+            else sessionSamples.filter { it.operator == operatorFilter }
         rebuildOverlays(
             mv, context, dotCache,
-            sessions, sessionSamples, backgroundSamples,
+            sessions, filtered, backgroundSamples,
             showSessionsOnly, focusSessionId, onSelectSample,
             myLocation, transportLine, transportEvents, livePosition
         )
         if (autoFit && !fitted) {
             val pts = buildList {
-                sessionSamples.forEach { add(GeoPoint(it.lat, it.lon)) }
+                (if (operatorFilter == null) sessionSamples else sessionSamples.filter { it.operator == operatorFilter })
+                    .forEach { add(GeoPoint(it.lat, it.lon)) }
                 if (!showSessionsOnly) backgroundSamples.forEach { add(GeoPoint(it.lat, it.lon)) }
             }
             if (pts.size >= 2) {

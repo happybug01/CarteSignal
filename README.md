@@ -6,7 +6,8 @@
 
 | Version | Fichier | Taille | SHA-256 | Lien direct |
 |---|---|---|---|---|
-| **1.2** (à jour) | `CarteSignal-1.2.apk` | 6 177 626 o | `8f71dc0306280fabf2defd1cf839c55009fed6d0ec5dea68a97741024ad5f160` | [télécharger](https://drive.usercontent.google.com/download?id=1uPT6hvMJLiuN6wbIH14RmHyGjSPc0W5c&export=download&confirm=t) |
+| **1.3** (à jour) | `CarteSignal-1.3.apk` | 6 194 042 o | `489dba53b16cc45724c9342838e43bdd0885280e67778484ae21927c57ae4393` | [télécharger](https://drive.usercontent.google.com/download?id=1KyVLQpIpEbmP1gR1cyUsO527MzVtRAkw&export=download&confirm=t) |
+| 1.2 (archive) | `CarteSignal-1.2.apk` | 6 177 626 o | `8f71dc0306280fabf2defd1cf839c55009fed6d0ec5dea68a97741024ad5f160` | [télécharger](https://drive.usercontent.google.com/download?id=1uPT6hvMJLiuN6wbIH14RmHyGjSPc0W5c&export=download&confirm=t) |
 | 1.1 (archive) | `CarteSignal-1.1.apk` | 6 177 626 o | `eb3ef8e1524f332fa2ce44d7051bfaf5d956021ad9ae23421bbc13554e330dff` | [télécharger](https://drive.usercontent.google.com/download?id=1VysjnguFfE9_zFssK5m3sk6cSo3ZcbQf&export=download&confirm=t) |
 | 1.0 (archive) | `CarteSignal-1.0.apk` | 5 863 843 o | `b2d6f7ced393a74c94627f02e71f745bd28c1cfab5f18d147f92419fc3dd6cc9` | [télécharger](https://drive.usercontent.google.com/download?id=1zau0XIrw5hMsXi2wfJFQVRha0NC7rbay&export=download&confirm=t) |
 
@@ -50,6 +51,14 @@ Dans les tunnels le GPS ne passe pas : au démarrage d'une session, choisis **«
 - **Auto** : quand le GPS se rafraîchit près d'une station (gare aérienne, rayon 80 m), l'arrivée/départ est **détecté automatiquement**.
 
 Dans les deux cas, entre deux stations ta position est **interpolée le long de la ligne** (durée du tronçon × distance) et le tracé apparaît sur la carte. Si un fix GPS frais est disponible (quai aérien), il sert d'ancre.
+
+## Multi-SIM / eSIM : filtre par opérateur
+
+L'app lit les cellules de **tous les abonnements actifs** (SIM + eSIM) et enregistre l'opérateur de chaque échantillon. Au démarrage d'une session, l'**opérateur données actuel est détecté automatiquement** (modifiable manuellement). Dans la vue **« Sessions »** et le détail d'une session, des **puces d'opérateur** permettent de n'afficher que la qualité réseau d'un seul opérateur ; la vue « Tout » continue de tout montrer.
+
+## Accessibilité : grandes polices
+
+Toute l'interface utilise des tailles en `sp` (suivent la taille de police système) et des hauteurs flexibles (`heightIn`) : **polices normales et grandes cohabitent** (testé à fontScale 1.0 et 1.5).
 
 ## Les deux cartes
 
@@ -104,6 +113,8 @@ Position fine (et arrière-plan pour le mode continu), notifications, Wi-Fi (NEA
 - Mode Transport manuel émulé sur la M1 (Château de Vincennes → Bérault → Saint-Mandé → Reuilly-Diderot) : 7 événements, 135 points, **4,06 km** interpolés (vérifié en base Room)
 - Mode Transport **auto** émulé (fix GPS à Gare de Lyon puis Bastille) : 3 événements détectés automatiquement, **1,02 km** (vérifié en base Room)
 - Téléchargement de carte testé : MBTiles valide, 200 tuiles PNG réelles écrites, bouton actif dès l'ouverture du dialogue (position pré-remplie), annulation propre (fichier partiel supprimé)
+- fontScale 1.5 (grandes polices système) : écrans vérifiés sans débordement ; fontScale 1.0 : inchangé
+- Filtre opérateur : opérateur « T-Mobile » détecté auto au démarrage, enregistré sur la session (colonne operatorFilter), chips « Tous / T-Mobile » visibles en vue Sessions
 - Point bleu « ma position » + bouton centrer vérifiés à l'ouverture de l'app
 - Fausse intensité cellulaire (`gsm signal 25 2` via la console émulateur) → niveau de barres lu par l'app (le libellé de technologie 5G/4G/3G nécessite un vrai modem : l'émulateur n'expose pas le RAT via l'API publique, `allCellInfo` y est vide)
 - Mode continu : alarme déclenchée, échantillons « BACKGROUND » enregistrés, intervalle ré-adapté

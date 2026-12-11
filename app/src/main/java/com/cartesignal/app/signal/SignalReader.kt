@@ -17,6 +17,7 @@ import android.telephony.CellInfoNr
 import android.telephony.CellInfoWcdma
 import android.telephony.CellSignalStrengthLte
 import android.telephony.CellSignalStrengthNr
+import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
 
@@ -44,8 +45,17 @@ class SignalReader(context: Context) {
         if (ContextCompat.checkSelfPermission(appContext, Manifest.permission.ACCESS_FINE_LOCATION)
             != PackageManager.PERMISSION_GRANTED
         ) return base
+        // Multi-SIM (eSIM) : on lit les cellules de chaque abonnement actif et on garde
+        // la meilleure cellule enregistrée, avec le nom d'opérateur de la cellule/SIM.
         val infos: List<CellInfo> = try {
-            tm.allCellInfo ?: emptyList()
+            val all = ArrayList<CellInfo>()
+            for (subId in activeSubscriptionIds()) {
+                val tmSub = try { tm.createForSubscriptionId(subId) } catch (_: Exception) { null }
+                if (tmSub != null) {
+                    all.addAll(tmSub.allCellInfo ?: emptyList())
+                }
+            }
+            if (all.isEmpty()) tm.allCellInfo ?: emptyList() else all
         } catch (_: Exception) {
             emptyList()
         }
@@ -99,13 +109,16 @@ class SignalReader(context: Context) {
             (ss as? CellSignalStrengthNr)?.ssSinr?.takeIf { it != Int.MAX_VALUE }
         } else null
         val (cellId, tac) = extractIdentity(cell)
+        val cellOperator = try {
+            cell.cellIdentity.operatorAlphaLong?.toString()?.takeIf { it.isNotBlank() }
+        } catch (_: Exception) { null }
         return SignalReading(
             tech = tech,
             bars = bars,
             dbm = dbm,
             rsrq = rsrq,
             snr = snr,
-            operator = base.operator,
+            operator = cellOperator ?: base.operator,
             mccMnc = base.mccMnc,
             cellId = cellId,
             tac = tac,
@@ -182,6 +195,38 @@ class SignalReader(context: Context) {
         }
     } catch (_: Exception) {
         Pair(null, null)
+    }
+
+    /** IDs des abonnements (SIM/eSIM) actifs. */
+    fun activeSubscriptionIds(): List<Int> = try {
+        val sm = appContext.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE) as SubscriptionManager
+        @Suppress("MissingPermission")
+        sm.activeSubscriptionInfoList?.map { it.subscriptionId } ?: emptyList()
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    /** Opérateurs des SIM/eSIM actives + opérateur réseau courant (pour le choix manuel). */
+    fun availableOperators(): List<String> = try {
+        val sm = appContext.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE) as SubscriptionManager
+        @Suppress("MissingPermission")
+        val names = sm.activeSubscriptionInfoList?.mapNotNull { it.carrierName?.toString()?.takeIf { b -> b.isNotBlank() } } ?: emptyList()
+        (names + listOfNotNull(tm.networkOperatorName?.takeIf { it.isNotBlank() })).distinct()
+    } catch (_: Exception) {
+        listOfNotNull(tm.networkOperatorName?.takeIf { it.isNotBlank() })
+    }
+
+    /** Opérateur actuellement utilisé pour les données (détection auto au démarrage de session). */
+    fun currentDataOperator(): String? = try {
+        val sm = appContext.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE) as SubscriptionManager
+        @Suppress("MissingPermission")
+        val subs = sm.activeSubscriptionInfoList ?: emptyList()
+        val dataSubId = try { SubscriptionManager.getDefaultDataSubscriptionId() } catch (_: Exception) { SubscriptionManager.INVALID_SUBSCRIPTION_ID }
+        val dataSub = subs.firstOrNull { it.subscriptionId == dataSubId }
+        dataSub?.carrierName?.toString()?.takeIf { it.isNotBlank() }
+            ?: tm.networkOperatorName?.takeIf { it.isNotBlank() }
+    } catch (_: Exception) {
+        tm.networkOperatorName?.takeIf { it.isNotBlank() }
     }
 
     companion object {

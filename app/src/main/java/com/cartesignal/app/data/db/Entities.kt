@@ -36,7 +36,9 @@ data class SessionEntity(
     /** Ligne choisie en mode TRANSPORT (id interne, ex. C01742) */
     val transportLineId: String? = null,
     /** Nom affichable de la ligne (ex. « M1 », « RER A ») */
-    val transportLineName: String? = null
+    val transportLineName: String? = null,
+    /** Opérateur suivi pour cette session (détecté auto, modifiable) — null = tous */
+    val operatorFilter: String? = null
 )
 
 /** Événement « arrivée / départ en station » pendant une session en mode TRANSPORT. */

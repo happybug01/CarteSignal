@@ -83,19 +83,20 @@ class SessionService : Service() {
                 val mode = intent.getStringExtra(EXTRA_MODE) ?: SessionMode.GPS
                 val lineId = intent.getStringExtra(EXTRA_LINE_ID)
                 val lineName = intent.getStringExtra(EXTRA_LINE_NAME)
-                startTracking(name, mode, lineId, lineName)
+                val operator = intent.getStringExtra(EXTRA_OPERATOR)
+                startTracking(name, mode, lineId, lineName, operator)
             }
             ACTION_STOP -> stopTracking()
         }
         return START_NOT_STICKY
     }
 
-    private fun startTracking(name: String, mode: String = SessionMode.GPS, lineId: String? = null, lineName: String? = null) {
+    private fun startTracking(name: String, mode: String = SessionMode.GPS, lineId: String? = null, lineName: String? = null, operatorFilter: String? = null) {
         if (sessionId > 0) return
         sessionName = name
         sessionMode = mode
         sessionId = runBlocking(Dispatchers.IO) {
-            app.repo.startSession(name, mode, lineId, lineName)
+            app.repo.startSession(name, mode, lineId, lineName, operatorFilter)
         }
         app.prefs.edit().putLong(KEY_RUNNING_SESSION, sessionId).apply()
         if (mode == SessionMode.TRANSPORT || mode == SessionMode.TRANSPORT_AUTO) {
@@ -368,6 +369,7 @@ class SessionService : Service() {
         const val EXTRA_MODE = "extra_mode"
         const val EXTRA_LINE_ID = "extra_line_id"
         const val EXTRA_LINE_NAME = "extra_line_name"
+        const val EXTRA_OPERATOR = "extra_operator"
         const val NOTIF_ID = 4101
         /** Rayon de détection d'une station en mode auto (m). */
         const val ARRIVE_RADIUS_M = 80.0
@@ -380,7 +382,8 @@ class SessionService : Service() {
             name: String,
             mode: String = SessionMode.GPS,
             lineId: String? = null,
-            lineName: String? = null
+            lineName: String? = null,
+            operatorFilter: String? = null
         ) {
             ContextCompat.startForegroundService(
                 context,
@@ -390,6 +393,7 @@ class SessionService : Service() {
                     .putExtra(EXTRA_MODE, mode)
                     .putExtra(EXTRA_LINE_ID, lineId)
                     .putExtra(EXTRA_LINE_NAME, lineName)
+                    .putExtra(EXTRA_OPERATOR, operatorFilter)
             )
         }
 

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -36,6 +37,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -98,6 +100,10 @@ fun SessionDetailScreen(app: SignalMapApp, id: Long, onBack: () -> Unit) {
         return
     }
     val s = session!!
+    // Filtre opérateur du détail de session : défaut = opérateur choisi au démarrage
+    var operatorFilter by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(s.operatorFilter) { if (operatorFilter == null) operatorFilter = s.operatorFilter }
+    val sessionOperators = remember(samples) { samples.mapNotNull { it.operator }.distinct().sorted() }
     val tline = remember(s.mode, s.transportLineId) {
         if (s.mode == SessionMode.TRANSPORT || s.mode == SessionMode.TRANSPORT_AUTO) TransportData.lineById(context, s.transportLineId) else null
     }
@@ -116,6 +122,22 @@ fun SessionDetailScreen(app: SignalMapApp, id: Long, onBack: () -> Unit) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Filtre par opérateur (multi-SIM / eSIM)
+            if (sessionOperators.isNotEmpty()) {
+                androidx.compose.foundation.layout.Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    (listOf<String?>(null) + sessionOperators).forEach { op ->
+                        FilterChip(
+                            selected = operatorFilter == op,
+                            onClick = { operatorFilter = op },
+                            label = { Text(op ?: "Tous", style = MaterialTheme.typography.labelMedium) }
+                        )
+                    }
+                }
+            }
+
             // Carte du trajet
             Card(shape = RoundedCornerShape(24.dp)) {
                 Box(Modifier.height(280.dp)) {
@@ -126,7 +148,8 @@ fun SessionDetailScreen(app: SignalMapApp, id: Long, onBack: () -> Unit) {
                         focusSessionId = s.id,
                         autoFit = true,
                         transportLine = tline,
-                        transportEvents = tevents
+                        transportEvents = tevents,
+                        operatorFilter = operatorFilter
                     )
                 }
             }

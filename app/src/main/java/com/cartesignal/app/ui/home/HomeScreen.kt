@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -143,6 +144,12 @@ fun HomeScreen(app: SignalMapApp, onOpenSession: () -> Unit) {
     }
     val initialCenter = remember(myLoc) { myLoc?.let { org.osmdroid.util.GeoPoint(it.first, it.second) } }
 
+    // ---- Filtre opérateur (vue Sessions : voir la qualité d'un seul réseau) ----
+    var operatorFilter by remember { mutableStateOf<String?>(null) }
+    val sessionOperators = remember(sessionSamples) {
+        sessionSamples.mapNotNull { it.operator }.distinct().sorted()
+    }
+
     // ---- Session transport en cours : ligne + événements + position interpolée ----
     LaunchedEffect(act?.id, act?.mode) {
         if (act != null && (act.mode == SessionMode.TRANSPORT || act.mode == SessionMode.TRANSPORT_AUTO)) vm.watchTransportEvents(act.id)
@@ -209,7 +216,8 @@ fun HomeScreen(app: SignalMapApp, onOpenSession: () -> Unit) {
                 transportLine = transportLine,
                 transportEvents = transportEvents,
                 livePosition = livePosition,
-                centerOn = centerRequest
+                centerOn = centerRequest,
+                operatorFilter = if (showSessionsOnly) operatorFilter else null
             )
 
             // Contrôles flottants par-dessus la carte
@@ -246,6 +254,23 @@ fun HomeScreen(app: SignalMapApp, onOpenSession: () -> Unit) {
                                 )
                             }
                             Icon(Icons.Default.ChevronRight, null)
+                        }
+                    }
+                }
+
+                // Filtre par opérateur (vue « Sessions » uniquement : la vue « Tout » montre tous les réseaux)
+                if (showSessionsOnly && sessionOperators.isNotEmpty()) {
+                    val chips = listOf<String?>(null) + sessionOperators
+                    androidx.compose.foundation.layout.Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        chips.forEach { op ->
+                            FilterChip(
+                                selected = operatorFilter == op,
+                                onClick = { operatorFilter = op },
+                                label = { Text(op ?: "Tous", style = MaterialTheme.typography.labelMedium) }
+                            )
                         }
                     }
                 }
