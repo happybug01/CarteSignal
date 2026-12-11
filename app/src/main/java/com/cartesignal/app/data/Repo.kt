@@ -7,7 +7,9 @@ import com.cartesignal.app.data.db.BtScanEntity
 import com.cartesignal.app.data.db.OfflineMapEntity
 import com.cartesignal.app.data.db.SampleEntity
 import com.cartesignal.app.data.db.SessionEntity
+import com.cartesignal.app.data.db.SessionMode
 import com.cartesignal.app.data.db.Source
+import com.cartesignal.app.data.db.TransportEventEntity
 import com.cartesignal.app.data.db.WifiScanEntity
 import com.cartesignal.app.stats.Stats
 import kotlinx.coroutines.flow.Flow
@@ -41,10 +43,25 @@ class Repo(
     fun wifiCountFlow(id: Long) = db.wifiDao().flowCountBySession(id)
     fun btBySessionFlow(id: Long) = db.btDao().flowBySession(id)
     fun btCountFlow(id: Long) = db.btDao().flowCountBySession(id)
+    fun transportEventsBySessionFlow(id: Long) = db.transportEventDao().flowBySession(id)
 
     // ---- Écritures ----
-    suspend fun startSession(name: String): Long =
-        db.sessionDao().insert(SessionEntity(name = name, startedAt = System.currentTimeMillis()))
+    suspend fun startSession(
+        name: String,
+        mode: String = SessionMode.GPS,
+        transportLineId: String? = null,
+        transportLineName: String? = null
+    ): Long = db.sessionDao().insert(
+        SessionEntity(
+            name = name,
+            startedAt = System.currentTimeMillis(),
+            mode = mode,
+            transportLineId = transportLineId,
+            transportLineName = transportLineName
+        )
+    )
+
+    suspend fun addTransportEvent(e: TransportEventEntity): Long = db.transportEventDao().insert(e)
 
     /** Finalise une session : calcule km, dBm moyen, répartition des technos, Wi-Fi/BT croisés. */
     suspend fun endSession(id: Long) {
@@ -68,6 +85,11 @@ class Repo(
     }
 
     suspend fun addSample(s: SampleEntity): Long = db.sampleDao().insert(s)
+
+    suspend fun updateSamplePosition(id: Long, lat: Double, lon: Double) =
+        db.sampleDao().updatePosition(id, lat, lon)
+
+    suspend fun listSamplesBySession(id: Long) = db.sampleDao().listBySession(id)
     suspend fun addWifi(list: List<WifiScanEntity>) { if (list.isNotEmpty()) db.wifiDao().insertAll(list) }
     suspend fun addBt(list: List<BtScanEntity>) { if (list.isNotEmpty()) db.btDao().insertAll(list) }
 
@@ -75,6 +97,7 @@ class Repo(
         db.sampleDao().deleteBySession(id)
         db.wifiDao().deleteBySession(id)
         db.btDao().deleteBySession(id)
+        db.transportEventDao().deleteBySession(id)
         db.sessionDao().delete(id)
     }
 
@@ -82,6 +105,7 @@ class Repo(
         db.sampleDao().deleteAll()
         db.wifiDao().deleteAll()
         db.btDao().deleteAll()
+        db.transportEventDao().deleteAll()
         offlineMaps.first().forEach { entity ->
             runCatching { File(entity.filePath).delete() }
             db.offlineMapDao().delete(entity)

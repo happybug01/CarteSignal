@@ -24,7 +24,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.cartesignal.app.data.db.OfflineMapEntity
 import com.cartesignal.app.data.db.SampleEntity
 import com.cartesignal.app.data.db.SessionEntity
+import com.cartesignal.app.data.db.TransportEventEntity
 import com.cartesignal.app.signal.Tech
+import com.cartesignal.app.transport.TransportData
 import org.osmdroid.tileprovider.MapTileProviderArray
 import org.osmdroid.tileprovider.modules.ArchiveFileFactory
 import org.osmdroid.tileprovider.modules.MapTileFileArchiveProvider
@@ -68,7 +70,17 @@ fun SignalMapView(
     focusSessionId: Long? = null,
     onSelectSample: (Long?) -> Unit = {},
     initialCenter: GeoPoint? = null,
-    autoFit: Boolean = true
+    autoFit: Boolean = true,
+    /** Position GPS actuelle « tu es ici » (lat, lon) */
+    myLocation: Pair<Double, Double>? = null,
+    /** Ligne de transport affichée (session en mode TRANSPORT) */
+    transportLine: TransportData.Line? = null,
+    /** Événements arrivée/départ de la session transport en cours */
+    transportEvents: List<TransportEventEntity> = emptyList(),
+    /** Position interpolée en direct pendant une session transport */
+    livePosition: Pair<Double, Double>? = null,
+    /** Demande de centrage (ex. bouton « ma position ») */
+    centerOn: Pair<Double, Double>? = null
 ) {
     val context = LocalContext.current
     val mapRef = remember { mutableStateOf<MapView?>(null) }
@@ -117,6 +129,13 @@ fun SignalMapView(
         )
     }
 
+    LaunchedEffect(centerOn) {
+        centerOn?.let { (la, lo) ->
+            mapRef.value?.controller?.animateTo(GeoPoint(la, lo))
+            mapRef.value?.controller?.setZoom(16.0)
+        }
+    }
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -134,13 +153,15 @@ fun SignalMapView(
 
     LaunchedEffect(
         mapRef.value, sessions, sessionSamples, backgroundSamples,
-        showSessionsOnly, focusSessionId
+        showSessionsOnly, focusSessionId, myLocation, transportLine,
+        transportEvents, livePosition
     ) {
         val mv = mapRef.value ?: return@LaunchedEffect
         rebuildOverlays(
             mv, context, dotCache,
             sessions, sessionSamples, backgroundSamples,
-            showSessionsOnly, focusSessionId, onSelectSample
+            showSessionsOnly, focusSessionId, onSelectSample,
+            myLocation, transportLine, transportEvents, livePosition
         )
         if (autoFit && !fitted) {
             val pts = buildList {
@@ -157,6 +178,10 @@ fun SignalMapView(
             } else if (pts.size == 1) {
                 fitted = true
                 mv.controller.setCenter(pts[0])
+            } else if (initialCenter != null) {
+                fitted = true
+                mv.controller.setCenter(initialCenter)
+                mv.controller.setZoom(15.0)
             }
         }
         mv.invalidate()
@@ -172,7 +197,11 @@ private fun rebuildOverlays(
     backgroundSamples: List<SampleEntity>,
     showSessionsOnly: Boolean,
     focusSessionId: Long?,
-    onSelectSample: (Long?) -> Unit
+    onSelectSample: (Long?) -> Unit,
+    myLocation: Pair<Double, Double>?,
+    transportLine: TransportData.Line?,
+    transportEvents: List<TransportEventEntity>,
+    livePosition: Pair<Double, Double>?
 ) {
     mv.overlays.removeAll { it is Polyline || it is Marker }
 
@@ -203,6 +232,69 @@ private fun rebuildOverlays(
         for (s in sessionPts) addDot(mv, context, dotCache, s, Tech.color(s.tech), onSelectSample)
         for (s in bgPts) addDot(mv, context, dotCache, s, Tech.color(s.tech), onSelectSample)
     }
+
+    // 3) Tracé de la ligne de transport + stations + événements (session en mode TRANSPORT)
+    transportLine?.let { line ->
+        for (shape in line.shapes) {
+            if (shape.size < 2) continue
+            val pl = Polyline(mv)
+            pl.setPoints(shape.map { GeoPoint(it.second, it.first) })
+            pl.color = line.color and 0x8FFFFFFF.toInt()
+            pl.width = 7f
+            pl.title = line.name
+            mv.overlays.add(pl)
+        }
+        for ((idx, st) in line.stations.withIndex()) {
+            val m = Marker(mv)
+            m.position = GeoPoint(st.lat, st.lon)
+            m.icon = dot(context, 0xFF6B7280.toInt(), dotCache)
+            m.title = "${line.name} • ${st.name}"
+            m.relatedObject = "station_$idx"
+            mv.overlays.add(m)
+        }
+        for (e in transportEvents) {
+            val m = Marker(mv)
+            m.position = GeoPoint(e.lat, e.lon)
+            m.icon = dot(context, 0xFF111827.toInt(), dotCache)
+            m.title = "${if (e.kind == "ARRIVE") "↓ arrivée" else "↑ départ"} • ${e.stationName}"
+            mv.overlays.add(m)
+        }
+    }
+
+    // 4) Position interpolée en direct (session transport en cours)
+    livePosition?.let { (la, lo) ->
+        val m = Marker(mv)
+        m.position = GeoPoint(la, lo)
+        m.icon = dot(context, 0xFF2563EB.toInt(), dotCache)
+        m.title = "Position estimée (interpolation)"
+        mv.overlays.add(m)
+    }
+
+    // 5) « Tu es ici » — position GPS actuelle
+    myLocation?.let { (la, lo) ->
+        val m = Marker(mv)
+        m.position = GeoPoint(la, lo)
+        m.icon = myDot(context, dotCache)
+        m.title = "Ma position"
+        mv.overlays.add(m)
+    }
+}
+
+/** Pastille bleue « tu es ici » avec halo. */
+private fun myDot(context: Context, cache: MutableMap<Int, Drawable>): Drawable {
+    cache[0xFF2563EB.toInt() + 1]?.let { return it }
+    val size = (34 * context.resources.displayMetrics.density).toInt()
+    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = 0x552563EB; this.style = Paint.Style.FILL }
+    c.drawCircle(size / 2f, size / 2f, size / 2f - 1f, halo)
+    val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = 0xFFFFFFFF.toInt(); this.style = Paint.Style.STROKE; this.strokeWidth = 3f }
+    c.drawCircle(size / 2f, size / 2f, size / 2f - 5f, ring)
+    val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = 0xFF2563EB.toInt() }
+    c.drawCircle(size / 2f, size / 2f, size / 2f - 7f, fill)
+    val d = BitmapDrawable(context.resources, bmp)
+    cache[0xFF2563EB.toInt() + 1] = d
+    return d
 }
 
 /**Découpe le trajet en tronçons consécutifs de même technologie, un Polyline par tronçon. */

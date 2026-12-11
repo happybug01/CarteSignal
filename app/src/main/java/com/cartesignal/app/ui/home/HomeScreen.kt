@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,10 +30,16 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -45,8 +53,11 @@ import com.cartesignal.app.SignalMapApp
 import com.cartesignal.app.data.db.OfflineMapEntity
 import com.cartesignal.app.data.db.SampleEntity
 import com.cartesignal.app.data.db.SessionEntity
+import com.cartesignal.app.data.db.SessionMode
 import com.cartesignal.app.data.db.Source
+import com.cartesignal.app.loc.LocationTracker
 import com.cartesignal.app.signal.Tech
+import com.cartesignal.app.transport.TransportData
 import com.cartesignal.app.ui.components.PermissionGateCard
 import com.cartesignal.app.ui.components.SignalBars
 import com.cartesignal.app.ui.components.SignalMapView
@@ -58,6 +69,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.MutableStateFlow as KMutableStateFlow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -79,12 +93,24 @@ class HomeViewModel(app: SignalMapApp) : ViewModel() {
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     fun select(id: Long?) { selectedId.value = id }
+
+    val transportEvents = KMutableStateFlow<List<com.cartesignal.app.data.db.TransportEventEntity>>(emptyList())
+
+    fun watchTransportEvents(sessionId: Long) {
+        _transportJob?.cancel()
+        _transportJob = viewModelScope.launch {
+            repo.transportEventsBySessionFlow(sessionId).collect { transportEvents.value = it }
+        }
+    }
+
+    private var _transportJob: kotlinx.coroutines.Job? = null
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(app: SignalMapApp, onOpenSession: () -> Unit) {
     val vm: HomeViewModel = viewModel { HomeViewModel(app) }
+    val context = LocalContext.current
     val showSessionsOnly by vm.showSessionsOnly.collectAsStateWithLifecycle(true)
     val sessions by vm.sessions.collectAsStateWithLifecycle(emptyList())
     val sessionSamples by vm.sessionSamples.collectAsStateWithLifecycle(emptyList())
@@ -92,10 +118,44 @@ fun HomeScreen(app: SignalMapApp, onOpenSession: () -> Unit) {
     val active by vm.activeSession.collectAsStateWithLifecycle(null)
     val selected by vm.selectedSample.collectAsStateWithLifecycle(null)
     val offlineMap by vm.activeOfflineMap.collectAsStateWithLifecycle(null)
+    val transportEvents by vm.transportEvents.collectAsState()
     // copies locales pour permettre les smart casts (les State déléguées ne le permettent pas)
     val om: OfflineMapEntity? = offlineMap
     val act: SessionEntity? = active
     val sel: SampleEntity? = selected
+
+    // ---- Ma position (point bleu « tu es ici ») ----
+    var myLoc by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    var centerRequest by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) { delay(1000); now = System.currentTimeMillis() }
+    }
+    DisposableEffect(Unit) {
+        val tracker = LocationTracker(context)
+        val hasPerm = com.cartesignal.app.ui.components.hasRequiredPermissions(context)
+        if (hasPerm) {
+            @Suppress("MissingPermission")
+            tracker.start(1000L, 0f) { loc -> myLoc = loc.latitude to loc.longitude }
+            tracker.lastKnown()?.let { myLoc = it.latitude to it.longitude }
+        }
+        onDispose { tracker.stop() }
+    }
+    val initialCenter = remember(myLoc) { myLoc?.let { org.osmdroid.util.GeoPoint(it.first, it.second) } }
+
+    // ---- Session transport en cours : ligne + événements + position interpolée ----
+    LaunchedEffect(act?.id, act?.mode) {
+        if (act != null && act.mode == SessionMode.TRANSPORT) vm.watchTransportEvents(act.id)
+    }
+    val transportLine = remember(act?.transportLineId) {
+        if (act?.mode == SessionMode.TRANSPORT) TransportData.lineById(context, act.transportLineId) else null
+    }
+    val livePosition = remember(transportLine, transportEvents, now, act?.mode) {
+        val line = transportLine
+        if (line != null && act?.mode == SessionMode.TRANSPORT && transportEvents.isNotEmpty()) {
+            TransportData.positionAt(line, transportEvents, now)
+        } else null
+    }
 
     // technologies présentes pour la légende
     val legend = remember(sessionSamples, bgSamples, showSessionsOnly) {
@@ -143,7 +203,13 @@ fun HomeScreen(app: SignalMapApp, onOpenSession: () -> Unit) {
                 sessionSamples = sessionSamples,
                 backgroundSamples = bgSamples,
                 showSessionsOnly = showSessionsOnly,
-                onSelectSample = { id -> vm.select(id) }
+                onSelectSample = { id -> vm.select(id) },
+                initialCenter = initialCenter,
+                myLocation = myLoc,
+                transportLine = transportLine,
+                transportEvents = transportEvents,
+                livePosition = livePosition,
+                centerOn = centerRequest
             )
 
             // Contrôles flottants par-dessus la carte
@@ -229,6 +295,18 @@ fun HomeScreen(app: SignalMapApp, onOpenSession: () -> Unit) {
                             }
                         }
                     }
+                }
+            }
+
+            if (myLoc != null) {
+                FloatingActionButton(
+                    onClick = { centerRequest = myLoc },
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(16.dp),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Icon(Icons.Default.MyLocation, "Centrer sur ma position")
                 }
             }
 

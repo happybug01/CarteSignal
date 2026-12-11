@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DirectionsTransit
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.AlertDialog
@@ -48,8 +49,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cartesignal.app.SignalMapApp
+import com.cartesignal.app.data.db.SessionMode
 import com.cartesignal.app.export.GeoJsonExport
 import com.cartesignal.app.stats.Stats
+import com.cartesignal.app.transport.TransportData
 import com.cartesignal.app.ui.components.SectionTitle
 import com.cartesignal.app.ui.components.SignalMapView
 import com.cartesignal.app.ui.components.StatCard
@@ -68,6 +71,7 @@ class SessionDetailViewModel(app: SignalMapApp, val id: Long) : ViewModel() {
     val samples = repo.samplesBySessionFlow(id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val wifis = repo.wifiBySessionFlow(id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val bts = repo.btBySessionFlow(id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val transportEvents = repo.transportEventsBySessionFlow(id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,6 +85,7 @@ fun SessionDetailScreen(app: SignalMapApp, id: Long, onBack: () -> Unit) {
     val samples by vm.samples.collectAsStateWithLifecycle(emptyList())
     val wifis by vm.wifis.collectAsStateWithLifecycle(emptyList())
     val bts by vm.bts.collectAsStateWithLifecycle(emptyList())
+    val tevents by vm.transportEvents.collectAsStateWithLifecycle(emptyList())
 
     var showWifi by remember { mutableStateOf(false) }
     var showBt by remember { mutableStateOf(false) }
@@ -93,6 +98,9 @@ fun SessionDetailScreen(app: SignalMapApp, id: Long, onBack: () -> Unit) {
         return
     }
     val s = session!!
+    val tline = remember(s.mode, s.transportLineId) {
+        if (s.mode == SessionMode.TRANSPORT) TransportData.lineById(context, s.transportLineId) else null
+    }
     val stats = remember(samples) { Stats.compute(samples) }
     val date = SimpleDateFormat("dd MMM yyyy • HH:mm", Locale.FRANCE).format(Date(s.startedAt))
     val duration = if (s.endedAt != null) Stats.formatDuration(s.endedAt!! - s.startedAt) else "en cours"
@@ -116,8 +124,38 @@ fun SessionDetailScreen(app: SignalMapApp, id: Long, onBack: () -> Unit) {
                         sessions = listOf(s),
                         showSessionsOnly = true,
                         focusSessionId = s.id,
-                        autoFit = true
+                        autoFit = true,
+                        transportLine = tline,
+                        transportEvents = tevents
                     )
+                }
+            }
+
+            // Mode de la session
+            if (s.mode == SessionMode.TRANSPORT) {
+                Card(shape = RoundedCornerShape(20.dp)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.DirectionsTransit, null, tint = MaterialTheme.colorScheme.primary)
+                            Text(
+                                "  Session transport${s.transportLineName?.let { " — ligne $it" } ?: ""}",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Text(
+                            "Position interpolée entre les stations (le GPS ne passe pas dans les tunnels). ${tevents.size} événements enregistrés.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        tevents.forEach { e ->
+                            val heure = SimpleDateFormat("HH:mm:ss", Locale.FRANCE).format(Date(e.timestamp))
+                            Text(
+                                "${if (e.kind == "ARRIVE") "↓ arrivée" else "↑ départ"}  •  ${e.stationName}  •  $heure",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
                 }
             }
 

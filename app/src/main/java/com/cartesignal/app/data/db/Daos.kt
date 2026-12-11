@@ -63,6 +63,9 @@ interface SampleDao {
     @Query("SELECT COUNT(*) FROM samples WHERE sessionId = :sessionId")
     fun flowCountBySession(sessionId: Long): Flow<Int>
 
+    @Query("UPDATE samples SET lat = :lat, lon = :lon WHERE id = :id")
+    suspend fun updatePosition(id: Long, lat: Double, lon: Double)
+
     @Query("DELETE FROM samples WHERE sessionId = :sessionId")
     suspend fun deleteBySession(sessionId: Long)
 
@@ -139,5 +142,23 @@ interface OfflineMapDao {
     suspend fun deleteById(id: Long)
 
     @Query("DELETE FROM offline_maps")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface TransportEventDao {
+    @Insert
+    suspend fun insert(e: TransportEventEntity): Long
+
+    @Query("SELECT * FROM transport_events WHERE sessionId = :sessionId ORDER BY timestamp ASC")
+    fun flowBySession(sessionId: Long): Flow<List<TransportEventEntity>>
+
+    @Query("SELECT * FROM transport_events WHERE sessionId = :sessionId ORDER BY timestamp ASC")
+    suspend fun listBySession(sessionId: Long): List<TransportEventEntity>
+
+    @Query("DELETE FROM transport_events WHERE sessionId = :sessionId")
+    suspend fun deleteBySession(sessionId: Long)
+
+    @Query("DELETE FROM transport_events")
     suspend fun deleteAll()
 }

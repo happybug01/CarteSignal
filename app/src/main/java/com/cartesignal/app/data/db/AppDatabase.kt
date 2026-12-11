@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
@@ -11,9 +13,10 @@ import androidx.room.RoomDatabase
         SampleEntity::class,
         WifiScanEntity::class,
         BtScanEntity::class,
-        OfflineMapEntity::class
+        OfflineMapEntity::class,
+        TransportEventEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -22,8 +25,30 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun wifiDao(): WifiDao
     abstract fun btDao(): BtDao
     abstract fun offlineMapDao(): OfflineMapDao
+    abstract fun transportEventDao(): TransportEventDao
 
     companion object {
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE sessions ADD COLUMN mode TEXT NOT NULL DEFAULT 'GPS'")
+                db.execSQL("ALTER TABLE sessions ADD COLUMN transportLineId TEXT")
+                db.execSQL("ALTER TABLE sessions ADD COLUMN transportLineName TEXT")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS transport_events (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "sessionId INTEGER NOT NULL, " +
+                        "timestamp INTEGER NOT NULL, " +
+                        "stationIndex INTEGER NOT NULL, " +
+                        "stationName TEXT NOT NULL, " +
+                        "lat REAL NOT NULL, " +
+                        "lon REAL NOT NULL, " +
+                        "kind TEXT NOT NULL)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_transport_events_sessionId ON transport_events(sessionId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_transport_events_timestamp ON transport_events(timestamp)")
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -32,7 +57,10 @@ abstract class AppDatabase : RoomDatabase() {
                 context.applicationContext,
                 AppDatabase::class.java,
                 "cartesignal.db"
-            ).build().also { INSTANCE = it }
+            )
+                .addMigrations(MIGRATION_1_2)
+                .build()
+                .also { INSTANCE = it }
         }
     }
 }

@@ -10,6 +10,12 @@ object Source {
     const val BACKGROUND = "BACKGROUND" // collecte en continu espacée
 }
 
+/** Mode de localisation d'une session. */
+object SessionMode {
+    const val GPS = "GPS"           // GPS classique
+    const val TRANSPORT = "TRANSPORT" // métro/RER : interpolation entre stations
+}
+
 @Entity(tableName = "sessions")
 data class SessionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -23,7 +29,28 @@ data class SessionEntity(
     /** JSON compact : {"5G":12,"4G":40,...} */
     val techBreakdown: String = "{}",
     val uniqueWifi: Int = 0,
-    val uniqueBt: Int = 0
+    val uniqueBt: Int = 0,
+    /** GPS ou TRANSPORT */
+    val mode: String = SessionMode.GPS,
+    /** Ligne choisie en mode TRANSPORT (id interne, ex. C01742) */
+    val transportLineId: String? = null,
+    /** Nom affichable de la ligne (ex. « M1 », « RER A ») */
+    val transportLineName: String? = null
+)
+
+/** Événement « arrivée / départ en station » pendant une session en mode TRANSPORT. */
+@Entity(tableName = "transport_events", indices = [Index("sessionId"), Index("timestamp")])
+data class TransportEventEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val sessionId: Long,
+    val timestamp: Long,
+    /** index de la station dans la ligne (ordre du tracé) */
+    val stationIndex: Int,
+    val stationName: String,
+    val lat: Double,
+    val lon: Double,
+    /** ARRIVE ou DEPART */
+    val kind: String
 )
 
 @Entity(

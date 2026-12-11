@@ -1,40 +1,54 @@
 package com.cartesignal.app.ui.session
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.DirectionsTransit
 import androidx.compose.material.icons.filled.SignalCellularAlt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,7 +61,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cartesignal.app.SignalMapApp
 import com.cartesignal.app.data.db.SampleEntity
+import com.cartesignal.app.data.db.SessionMode
+import com.cartesignal.app.data.db.TransportEventEntity
 import com.cartesignal.app.service.SessionService
+import com.cartesignal.app.transport.TransportData
 import com.cartesignal.app.stats.Stats
 import com.cartesignal.app.ui.components.PermissionGateCard
 import com.cartesignal.app.ui.components.SectionTitle
@@ -58,6 +75,7 @@ import com.cartesignal.app.ui.components.hasRequiredPermissions
 import com.cartesignal.app.ui.theme.techColor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -78,6 +96,9 @@ class SessionViewModel(app: SignalMapApp) : ViewModel() {
         if (s == null) flowOf(0) else repo.btCountFlow(s.id)
     }
     val mockGpsEnabled: Boolean = app.repo.mockGpsEnabled
+    val transportEvents: Flow<List<TransportEventEntity>> = repo.activeSession.flatMapLatest { s ->
+        if (s == null) flowOf(emptyList()) else repo.transportEventsBySessionFlow(s.id)
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -96,6 +117,11 @@ fun SessionScreen(app: SignalMapApp) {
 
     var name by remember { mutableStateOf(SessionService.defaultName()) }
     var permsGranted by remember { mutableStateOf(hasRequiredPermissions(context)) }
+    var mode by remember { mutableStateOf(SessionMode.GPS) }
+    var showLinePicker by remember { mutableStateOf(false) }
+    var selectedLine by remember { mutableStateOf<TransportData.Line?>(null) }
+    val lines = remember { TransportData.load(context) }
+    val events by vm.transportEvents.collectAsStateWithLifecycle(emptyList())
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(active?.id) {
         while (true) {
@@ -154,10 +180,46 @@ fun SessionScreen(app: SignalMapApp) {
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true
                         )
+
+                        Text("Mode de position", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(selected = mode == SessionMode.GPS, onClick = { mode = SessionMode.GPS })
+                                Text("GPS classique")
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(selected = mode == SessionMode.TRANSPORT, onClick = { mode = SessionMode.TRANSPORT })
+                                Text("Transport (métro / RER)")
+                            }
+                        }
+                        if (mode == SessionMode.TRANSPORT) {
+                            Text(
+                                "Le GPS ne passe pas dans les tunnels : choisis ta ligne, puis indique « arrivée » et « départ » à chaque station. Entre deux stations, ta position est interpolée sur la carte (un fix GPS récent sert d'ancre s'il y en a un).",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            OutlinedButton(onClick = { showLinePicker = true }, modifier = Modifier.fillMaxWidth()) {
+                                Icon(Icons.Default.DirectionsTransit, null)
+                                Text(
+                                    selectedLine?.let { "Ligne : ${it.name}" } ?: "  Choisir une ligne…",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
+                        }
                         Button(
                             onClick = {
                                 if (permsGranted) {
-                                    SessionService.start(context, name.ifBlank { SessionService.defaultName() })
+                                    if (mode == SessionMode.TRANSPORT && selectedLine == null) {
+                                        showLinePicker = true
+                                    } else {
+                                        SessionService.start(
+                                            context,
+                                            name.ifBlank { SessionService.defaultName() },
+                                            mode,
+                                            selectedLine?.id,
+                                            selectedLine?.name
+                                        )
+                                    }
                                 }
                             },
                             modifier = Modifier
@@ -177,11 +239,40 @@ fun SessionScreen(app: SignalMapApp) {
                             )
                         }
                         Text(
-                            "Pendant la session : position GPS en temps réel, signal (5G/4G+/4G/3G/2G, dBm, barres), scan Wi-Fi toutes les 30 s, scan Bluetooth toutes les 60 s.",
+                            "Pendant la session : position en temps réel, signal (5G/4G+/4G/3G/2G, dBm, barres), scan Wi-Fi toutes les 30 s, scan Bluetooth toutes les 60 s.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                }
+
+                // ---- Sélecteur de ligne de transport ----
+                if (showLinePicker) {
+                    AlertDialog(
+                        onDismissRequest = { showLinePicker = false },
+                        title = { Text("Ligne de transport") },
+                        text = {
+                            LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                                val metros = lines.filter { it.type == "METRO" }
+                                val others = lines.filter { it.type != "METRO" }
+                                item { Text("Métro", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(vertical = 6.dp)) }
+                                itemsIndexed(metros) { _, line ->
+                                    LineRow(line, selectedLine?.id == line.id) {
+                                        selectedLine = line; showLinePicker = false
+                                    }
+                                }
+                                item { Text("RER / Transilien", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(vertical = 6.dp)) }
+                                itemsIndexed(others) { _, line ->
+                                    LineRow(line, selectedLine?.id == line.id) {
+                                        selectedLine = line; showLinePicker = false
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { showLinePicker = false }) { Text("Fermer") }
+                        }
+                    )
                 }
             } else {
                 // ---- Session en cours ----
@@ -233,6 +324,112 @@ fun SessionScreen(app: SignalMapApp) {
                     )
                 }
 
+                // ---- Panneau transport (métro/RER) ----
+                if (act.mode == SessionMode.TRANSPORT) {
+                    val line = remember(act.transportLineId) { TransportData.lineById(context, act.transportLineId) }
+                    Card(shape = RoundedCornerShape(24.dp)) {
+                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Icon(Icons.Default.DirectionsTransit, null, tint = MaterialTheme.colorScheme.primary)
+                                Text(
+                                    line?.let { "Ligne ${it.name}" } ?: "Transport",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (line != null) {
+                                    FilterChip(
+                                        selected = false,
+                                        onClick = {},
+                                        label = { Text(line.name) }
+                                    )
+                                }
+                                Text("${events.size} arrêts", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(
+                                "À chaque station : touche « ↓ arrivée » quand le véhicule entre en gare, « ↑ départ » quand il repart. Entre les deux, la position est interpolée sur la carte.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (line != null) {
+                                val scope = rememberCoroutineScope()
+                                val lastIdx = events.lastOrNull()?.stationIndex ?: -1
+                                LazyColumn(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 320.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    itemsIndexed(line.stations) { idx, st ->
+                                        val marked = idx == lastIdx
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(
+                                                    if (marked) MaterialTheme.colorScheme.primaryContainer
+                                                    else androidx.compose.ui.graphics.Color.Transparent,
+                                                    RoundedCornerShape(10.dp)
+                                                )
+                                                .padding(vertical = 2.dp, horizontal = 6.dp)
+                                        ) {
+                                            Text(
+                                                st.name,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                modifier = Modifier.weight(1f),
+                                                fontWeight = if (marked) FontWeight.Bold else FontWeight.Normal
+                                            )
+                                            OutlinedButton(
+                                                onClick = {
+                                                    scope.launch {
+                                                        SessionService.reportStationEvent(
+                                                            context, act.id,
+                                                            TransportEventEntity(
+                                                                sessionId = act.id,
+                                                                timestamp = System.currentTimeMillis(),
+                                                                stationIndex = idx,
+                                                                stationName = st.name,
+                                                                lat = st.lat, lon = st.lon,
+                                                                kind = "ARRIVE"
+                                                            )
+                                                        )
+                                                    }
+                                                },
+                                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+                                            ) {
+                                                Icon(Icons.Default.ArrowDownward, null, modifier = Modifier.size(16.dp))
+                                                Text("arrivée", style = MaterialTheme.typography.labelSmall)
+                                            }
+                                            OutlinedButton(
+                                                onClick = {
+                                                    scope.launch {
+                                                        SessionService.reportStationEvent(
+                                                            context, act.id,
+                                                            TransportEventEntity(
+                                                                sessionId = act.id,
+                                                                timestamp = System.currentTimeMillis(),
+                                                                stationIndex = idx,
+                                                                stationName = st.name,
+                                                                lat = st.lat, lon = st.lon,
+                                                                kind = "DEPART"
+                                                            )
+                                                        )
+                                                    }
+                                                },
+                                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+                                            ) {
+                                                Icon(Icons.Default.ArrowUpward, null, modifier = Modifier.size(16.dp))
+                                                Text("départ", style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 Card(shape = RoundedCornerShape(24.dp)) {
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         SectionTitle("Signal actuel")
@@ -278,6 +475,29 @@ fun SessionScreen(app: SignalMapApp) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun LineRow(line: TransportData.Line, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp)
+    ) {
+        androidx.compose.foundation.layout.Box(
+            Modifier
+                .size(14.dp)
+                .background(
+                    androidx.compose.ui.graphics.Color(line.color),
+                    RoundedCornerShape(999.dp)
+                )
+        )
+        Text(line.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        if (selected) Text("✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
     }
 }
 

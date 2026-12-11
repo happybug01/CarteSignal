@@ -19,7 +19,9 @@ import androidx.core.content.ContextCompat
 import com.cartesignal.app.R
 import com.cartesignal.app.SignalMapApp
 import com.cartesignal.app.data.db.SampleEntity
+import com.cartesignal.app.data.db.SessionMode
 import com.cartesignal.app.data.db.Source
+import com.cartesignal.app.transport.TransportData
 import com.cartesignal.app.loc.LocationTracker
 import com.cartesignal.app.loc.MockGps
 import com.cartesignal.app.scan.Scanners
@@ -56,6 +58,9 @@ class SessionService : Service() {
 
     private var sessionId = -1L
     private var sessionName = ""
+    private var sessionMode = SessionMode.GPS
+    private var transportLine: TransportData.Line? = null
+    private val transportEvents = java.util.concurrent.CopyOnWriteArrayList<com.cartesignal.app.data.db.TransportEventEntity>()
     private var lastLat = Double.NaN
     private var lastLon = Double.NaN
     private var lastSampleAt = 0L
@@ -73,18 +78,35 @@ class SessionService : Service() {
         when (intent?.action) {
             ACTION_START -> {
                 val name = intent.getStringExtra(EXTRA_NAME).orEmpty().ifBlank { defaultName() }
-                startTracking(name)
+                val mode = intent.getStringExtra(EXTRA_MODE) ?: SessionMode.GPS
+                val lineId = intent.getStringExtra(EXTRA_LINE_ID)
+                val lineName = intent.getStringExtra(EXTRA_LINE_NAME)
+                startTracking(name, mode, lineId, lineName)
             }
             ACTION_STOP -> stopTracking()
         }
         return START_NOT_STICKY
     }
 
-    private fun startTracking(name: String) {
+    private fun startTracking(name: String, mode: String = SessionMode.GPS, lineId: String? = null, lineName: String? = null) {
         if (sessionId > 0) return
         sessionName = name
-        sessionId = runBlocking(Dispatchers.IO) { app.repo.startSession(name) }
+        sessionMode = mode
+        sessionId = runBlocking(Dispatchers.IO) {
+            app.repo.startSession(name, mode, lineId, lineName)
+        }
         app.prefs.edit().putLong(KEY_RUNNING_SESSION, sessionId).apply()
+        if (mode == SessionMode.TRANSPORT) {
+            transportLine = TransportData.lineById(this, lineId)
+            transportEvents.clear()
+            scope.launch {
+                app.repo.transportEventsBySessionFlow(sessionId).collect { evs ->
+                    val changed = evs.size != transportEvents.size
+                    transportEvents.clear(); transportEvents.addAll(evs)
+                    if (changed) backfillSamplePositions()
+                }
+            }
+        }
 
         startForegroundWithNotification()
 
@@ -116,15 +138,60 @@ class SessionService : Service() {
         }
     }
 
+    /**
+     * Mode TRANSPORT : recalcule la position interpolée de tous les échantillons
+     * de la session dès qu'un nouvel événement station est ajouté — le tracé
+     * du tronçon précédent apparaît ainsi sur la carte (distance × temps entre stations).
+     */
+    private fun backfillSamplePositions() {
+        val line = transportLine ?: return
+        val id = sessionId
+        if (id <= 0) return
+        scope.launch {
+            val evs = transportEvents.toList()
+            if (evs.isEmpty()) return@launch
+            val samples = app.repo.listSamplesBySession(id)
+            for (s in samples) {
+                val pos = TransportData.positionAt(line, evs, s.timestamp) ?: continue
+                if (pos.first != s.lat || pos.second != s.lon) {
+                    app.repo.updateSamplePosition(s.id, pos.first, pos.second)
+                }
+            }
+        }
+    }
+
     private fun sampleOnce() {
-        val loc = tracker?.lastKnown() ?: lastLocation ?: return
         val sig = signalReader?.current() ?: return
         readBattery()
         val now = System.currentTimeMillis()
         val sampleEveryMs = app.repo.sessionSampleSeconds * 1000L
 
+        // Position : GPS si disponible (et en mode GPS), sinon interpolation entre stations en mode TRANSPORT.
+        // En mode TRANSPORT, un fix GPS récent (< 20 s) sert d'ancre (ex. quai aérien) ; sinon on interpole.
+        val freshLoc = lastLocation?.let { l -> if (now - l.time <= 20_000) l else null }
+        var lat: Double
+        var lon: Double
+        var accuracy: Float? = null
+        var speedKmh: Float? = null
+        if (sessionMode == SessionMode.TRANSPORT) {
+            val line = transportLine
+            if (line != null) {
+                val pos = freshLoc?.let { it.latitude to it.longitude }
+                    ?: TransportData.positionAt(line, transportEvents.toList(), now)
+                if (pos == null) return // pas encore de station indiquée
+                lat = pos.first; lon = pos.second
+                accuracy = freshLoc?.let { if (it.hasAccuracy()) it.accuracy else null }
+                speedKmh = freshLoc?.let { if (it.hasSpeed()) it.speed * 3.6f else null }
+            } else return
+        } else {
+            val loc = tracker?.lastKnown() ?: lastLocation ?: return
+            lat = loc.latitude; lon = loc.longitude
+            accuracy = if (loc.hasAccuracy()) loc.accuracy else null
+            speedKmh = if (loc.hasSpeed()) loc.speed * 3.6f else null
+        }
+
         val dist = if (lastLat.isNaN()) Double.MAX_VALUE
-        else com.cartesignal.app.stats.Stats.haversineMeters(lastLat, lastLon, loc.latitude, loc.longitude)
+        else com.cartesignal.app.stats.Stats.haversineMeters(lastLat, lastLon, lat, lon)
         val moved = dist >= 2.0
         val due = now - lastSampleAt >= sampleEveryMs
         val changed = sig.tech != lastTech || sig.bars != lastBars
@@ -132,9 +199,9 @@ class SessionService : Service() {
         if (moved || due || changed) {
             val sample = SampleEntity(
                 timestamp = now,
-                lat = loc.latitude,
-                lon = loc.longitude,
-                accuracy = if (loc.hasAccuracy()) loc.accuracy else null,
+                lat = lat,
+                lon = lon,
+                accuracy = accuracy,
                 source = Source.SESSION,
                 sessionId = sessionId,
                 tech = sig.tech,
@@ -147,13 +214,13 @@ class SessionService : Service() {
                 cellId = sig.cellId,
                 tac = sig.tac,
                 roaming = sig.roaming,
-                speedKmh = if (loc.hasSpeed()) loc.speed * 3.6f else null,
+                speedKmh = speedKmh,
                 batteryLevel = batteryLevel,
                 batteryCharging = batteryCharging
             )
             scope.launch { app.repo.addSample(sample) }
-            lastLat = loc.latitude
-            lastLon = loc.longitude
+            lastLat = lat
+            lastLon = lon
             lastSampleAt = now
             lastTech = sig.tech
             lastBars = sig.bars
@@ -226,6 +293,9 @@ class SessionService : Service() {
         }
         app.prefs.edit().remove(KEY_RUNNING_SESSION).apply()
         sessionId = -1
+        sessionMode = SessionMode.GPS
+        transportLine = null
+        transportEvents.clear()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -243,16 +313,36 @@ class SessionService : Service() {
         const val ACTION_START = "com.cartesignal.app.action.START_SESSION"
         const val ACTION_STOP = "com.cartesignal.app.action.STOP_SESSION"
         const val EXTRA_NAME = "extra_name"
+        const val EXTRA_MODE = "extra_mode"
+        const val EXTRA_LINE_ID = "extra_line_id"
+        const val EXTRA_LINE_NAME = "extra_line_name"
         const val NOTIF_ID = 4101
         const val KEY_RUNNING_SESSION = "running_session_id"
 
-        fun start(context: Context, name: String) {
+        fun start(
+            context: Context,
+            name: String,
+            mode: String = SessionMode.GPS,
+            lineId: String? = null,
+            lineName: String? = null
+        ) {
             ContextCompat.startForegroundService(
                 context,
                 Intent(context, SessionService::class.java)
                     .setAction(ACTION_START)
                     .putExtra(EXTRA_NAME, name)
+                    .putExtra(EXTRA_MODE, mode)
+                    .putExtra(EXTRA_LINE_ID, lineId)
+                    .putExtra(EXTRA_LINE_NAME, lineName)
             )
+        }
+
+        /** Enregistre un événement arrivée/départ en station pour la session en cours. */
+        fun reportStationEvent(context: Context, sessionId: Long, e: com.cartesignal.app.data.db.TransportEventEntity) {
+            val app = context.applicationContext as SignalMapApp
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                app.repo.addTransportEvent(e)
+            }
         }
 
         fun stop(context: Context) {
