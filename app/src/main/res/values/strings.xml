@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">CarteSignal</string>
+    <string name="channel_session">Session en cours</string>
+    <string name="channel_session_desc">Suivi temps réel de la couverture réseau pendant une session</string>
+    <string name="channel_bg">Collecte en continu</string>
+    <string name="channel_update">Mises à jour</string>
+    <string name="notif_session_title">Session « %1$s »</string>
+    <string name="notif_session_stop">Terminer</string>
+    <string name="osm_attribution">© OpenStreetMap contributors</string>
+    <string name="update_installed_title">Mise à jour installée</string>
+    <string name="update_installed_body">CarteSignal est à jour (build %1$d). L’ancien fichier a été supprimé.</string>
+    <string name="update_verify_failed_title">Vérification de la mise à jour échouée</string>
+    <string name="update_verify_failed_body">Version installée %1$d, attendue %2$d.</string>
+    <string name="update_failed_title">Installation de la mise à jour échouée</string>
+</resources>
