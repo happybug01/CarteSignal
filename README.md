@@ -6,7 +6,8 @@
 
 | Version | Fichier | Taille | SHA-256 | Lien direct |
 |---|---|---|---|---|
-| **1.3** (à jour) | `CarteSignal-1.3.apk` | 6 194 042 o | `489dba53b16cc45724c9342838e43bdd0885280e67778484ae21927c57ae4393` | [télécharger](https://drive.usercontent.google.com/download?id=1KyVLQpIpEbmP1gR1cyUsO527MzVtRAkw&export=download&confirm=t) |
+| **1.4** (à jour) | `CarteSignal-1.4.apk` | 6 194 042 o | `049ea3c6ccb1dfa3f341bf7891cf8d787c3d924ab5083cbae141279837678f12` | [télécharger](https://drive.usercontent.google.com/download?id=1neBvWMhBwDsiVOKkcr32WkRRNFfpg07R&export=download&confirm=t) |
+| 1.3 (archive) | `CarteSignal-1.3.apk` | 6 194 042 o | `489dba53b16cc45724c9342838e43bdd0885280e67778484ae21927c57ae4393` | [télécharger](https://drive.usercontent.google.com/download?id=1KyVLQpIpEbmP1gR1cyUsO527MzVtRAkw&export=download&confirm=t) |
 | 1.2 (archive) | `CarteSignal-1.2.apk` | 6 177 626 o | `8f71dc0306280fabf2defd1cf839c55009fed6d0ec5dea68a97741024ad5f160` | [télécharger](https://drive.usercontent.google.com/download?id=1uPT6hvMJLiuN6wbIH14RmHyGjSPc0W5c&export=download&confirm=t) |
 | 1.1 (archive) | `CarteSignal-1.1.apk` | 6 177 626 o | `eb3ef8e1524f332fa2ce44d7051bfaf5d956021ad9ae23421bbc13554e330dff` | [télécharger](https://drive.usercontent.google.com/download?id=1VysjnguFfE9_zFssK5m3sk6cSo3ZcbQf&export=download&confirm=t) |
 | 1.0 (archive) | `CarteSignal-1.0.apk` | 5 863 843 o | `b2d6f7ced393a74c94627f02e71f745bd28c1cfab5f18d147f92419fc3dd6cc9` | [télécharger](https://drive.usercontent.google.com/download?id=1zau0XIrw5hMsXi2wfJFQVRha0NC7rbay&export=download&confirm=t) |
@@ -60,6 +61,10 @@ L'app lit les cellules de **tous les abonnements actifs** (SIM + eSIM) et enregi
 
 Toute l'interface utilise des tailles en `sp` (suivent la taille de police système) et des hauteurs flexibles (`heightIn`) : **polices normales et grandes cohabitent** (testé à fontScale 1.0 et 1.5).
 
+## Fiche d'un point + vitesses
+
+Toucher un **point sur la carte** (accueil ou détail de session) ouvre sa fiche complète : technologie, dBm/RSRQ/SNR, date, source, opérateur, MCC-MNC, cellule, position ± précision, itinérance, **vitesse**, batterie. Le détail de session affiche en plus **vitesse moyenne et max (km/h)** ; la session en cours affiche la vitesse actuelle.
+
 ## Les deux cartes
 
 - **Vue « Sessions »** : trajets des sessions, tracés colorés par technologie — propre et fiable
@@ -73,7 +78,7 @@ Chaque session terminée : **kilomètres parcourus**, durée, nombre de points, 
 
 ## Cartes hors ligne
 
-Onglet **Cartes** : « Télécharger une zone » est **prêt à l'emploi** (centre pré-rempli avec ta position GPS actuelle, bouton actif immédiatement) ; choisis un rayon 1–50 km, zooms 12–17 → tuiles OpenStreetMap écrites en **MBTiles local** ; la carte active s'affiche ensuite **sans aucune connexion**.
+Onglet **Cartes** : « Télécharger une zone » est **prêt à l'emploi** (centre pré-rempli avec ta position GPS actuelle, bouton actif immédiatement) ; choisis un rayon 1–50 km, zooms 12–17 → tuiles OpenStreetMap écrites en **MBTiles local** ; la carte active s'affiche ensuite **sans aucune connexion**. Le téléchargement est **fiable** : 4 miroirs OSM en secours, progression en tuiles **et en Mo en direct** sur la carte, nombre d'échecs affiché, et erreur explicite (code HTTP) si aucune tuile n'est reçue.
 
 ## Thème clair / sombre
 
@@ -113,7 +118,9 @@ Position fine (et arrière-plan pour le mode continu), notifications, Wi-Fi (NEA
 - Mode Transport manuel émulé sur la M1 (Château de Vincennes → Bérault → Saint-Mandé → Reuilly-Diderot) : 7 événements, 135 points, **4,06 km** interpolés (vérifié en base Room)
 - Mode Transport **auto** émulé (fix GPS à Gare de Lyon puis Bastille) : 3 événements détectés automatiquement, **1,02 km** (vérifié en base Room)
 - Téléchargement de carte testé : MBTiles valide, 200 tuiles PNG réelles écrites, bouton actif dès l'ouverture du dialogue (position pré-remplie), annulation propre (fichier partiel supprimé)
-- fontScale 1.5 (grandes polices système) : écrans vérifiés sans débordement ; fontScale 1.0 : inchangé
+- fontScale 1.5 (grandes polices système) : écrans vérifiés sans débordement ; fontScale 1.0 : inchangé ; cibles des points de carte agrandies (36 dp)
+- Tap sur un point de la carte (accueil) : fiche complète ouverte (vérifié émulateur : opérateur, MCC-MNC, position ±5 m, vitesse, batterie)
+- Téléchargement : progression live « 40 / 3549 tuiles • 0,3 Mo » sur la carte, miroirs OSM, compteur d'échecs, erreur HTTP explicite si 0 tuile reçue
 - Filtre opérateur : opérateur « T-Mobile » détecté auto au démarrage, enregistré sur la session (colonne operatorFilter), chips « Tous / T-Mobile » visibles en vue Sessions
 - Point bleu « ma position » + bouton centrer vérifiés à l'ouverture de l'app
 - Fausse intensité cellulaire (`gsm signal 25 2` via la console émulateur) → niveau de barres lu par l'app (le libellé de technologie 5G/4G/3G nécessite un vrai modem : l'émulateur n'expose pas le RAT via l'API publique, `allCellInfo` y est vide)

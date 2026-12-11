@@ -98,7 +98,10 @@ fun OfflineMapsScreen(app: SignalMapApp) {
                             progress = { if (job.total > 0) job.done.toFloat() / job.total else 0f },
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Text("${job.done} / ${job.total} tuiles", style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            "${job.done} / ${job.total} tuiles" + (if (job.failed > 0) " • ${job.failed} échecs (nouvelle tentative au prochain lancement)" else ""),
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
                 }
             }

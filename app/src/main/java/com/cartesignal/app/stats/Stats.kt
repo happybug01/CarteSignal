@@ -66,20 +66,27 @@ object Stats {
         val pointCount: Int,
         val avgDbm: Int?,
         val breakdown: Map<String, Int>,
-        val dominantTech: String
+        val dominantTech: String,
+        val avgSpeedKmh: Double? = null,
+        val maxSpeedKmh: Double? = null
     )
 
     fun compute(samples: List<SampleEntity>): SessionStats {
         val breakdown = techBreakdown(samples)
         val dominant = breakdown.maxByOrNull { it.value }?.key ?: Tech.NONE
+        val speeds = samples.mapNotNull { it.speedKmh }
         return SessionStats(
             distanceMeters = distanceOf(samples),
             pointCount = samples.size,
             avgDbm = avgDbm(samples),
             breakdown = breakdown,
-            dominantTech = dominant
+            dominantTech = dominant,
+            avgSpeedKmh = speeds.takeIf { it.isNotEmpty() }?.average()?.toDouble(),
+            maxSpeedKmh = speeds.takeIf { it.isNotEmpty() }?.maxOrNull()?.toDouble()
         )
     }
+
+    fun formatSpeed(kmh: Double?): String = if (kmh == null) "—" else String.format(Locale.FRANCE, "%.0f km/h", kmh)
 
     fun formatDistance(meters: Double): String = when {
         meters >= 1000 -> String.format(Locale.FRANCE, "%.1f km", meters / 1000.0)

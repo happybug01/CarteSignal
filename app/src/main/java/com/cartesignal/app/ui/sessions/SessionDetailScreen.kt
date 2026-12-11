@@ -28,6 +28,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -90,6 +91,7 @@ fun SessionDetailScreen(app: SignalMapApp, id: Long, onBack: () -> Unit) {
     val tevents by vm.transportEvents.collectAsStateWithLifecycle(emptyList())
 
     var showWifi by remember { mutableStateOf(false) }
+    var selectedSample by remember { mutableStateOf<com.cartesignal.app.data.db.SampleEntity?>(null) }
     var showBt by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
@@ -149,7 +151,12 @@ fun SessionDetailScreen(app: SignalMapApp, id: Long, onBack: () -> Unit) {
                         autoFit = true,
                         transportLine = tline,
                         transportEvents = tevents,
-                        operatorFilter = operatorFilter
+                        operatorFilter = operatorFilter,
+                        onSelectSample = { id ->
+                            scope.launch {
+                                if (id != null) selectedSample = app.repo.sampleById(id)
+                            }
+                        }
                     )
                 }
             }
@@ -191,6 +198,10 @@ fun SessionDetailScreen(app: SignalMapApp, id: Long, onBack: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatCard("Points", "${stats.pointCount}", null, Modifier.weight(1f))
                 StatCard("Signal moy.", stats.avgDbm?.let { "$it dBm" } ?: "—", "${stats.dominantTech} dominant", Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StatCard("Vitesse moy.", Stats.formatSpeed(stats.avgSpeedKmh), null, Modifier.weight(1f))
+                StatCard("Vitesse max", Stats.formatSpeed(stats.maxSpeedKmh), null, Modifier.weight(1f))
             }
 
             // Répartition des technologies
@@ -239,6 +250,13 @@ fun SessionDetailScreen(app: SignalMapApp, id: Long, onBack: () -> Unit) {
                             }
                         }
                     }
+                }
+            }
+
+            // Fiche d'un point touché sur la carte
+            if (selectedSample != null) {
+                ModalBottomSheet(onDismissRequest = { selectedSample = null }) {
+                    com.cartesignal.app.ui.home.SampleDetailSheet(selectedSample!!)
                 }
             }
 

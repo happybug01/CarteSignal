@@ -60,6 +60,9 @@ interface SampleDao {
     @Query("SELECT * FROM samples WHERE id = :id")
     fun flowById(id: Long): Flow<SampleEntity?>
 
+    @Query("SELECT * FROM samples WHERE id = :id")
+    suspend fun getByIdSuspend(id: Long): SampleEntity?
+
     @Query("SELECT COUNT(*) FROM samples WHERE sessionId = :sessionId")
     fun flowCountBySession(sessionId: Long): Flow<Int>
 

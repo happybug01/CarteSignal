@@ -92,6 +92,8 @@ class Repo(
         db.sampleDao().updatePosition(id, lat, lon)
 
     suspend fun listSamplesBySession(id: Long) = db.sampleDao().listBySession(id)
+
+    suspend fun sampleById(id: Long) = db.sampleDao().getByIdSuspend(id)
     suspend fun addWifi(list: List<WifiScanEntity>) { if (list.isNotEmpty()) db.wifiDao().insertAll(list) }
     suspend fun addBt(list: List<BtScanEntity>) { if (list.isNotEmpty()) db.btDao().insertAll(list) }
 

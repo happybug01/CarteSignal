@@ -20,7 +20,8 @@ data class DownloadJob(
     val total: Int,
     val done: Int,
     val running: Boolean,
-    val error: String? = null
+    val error: String? = null,
+    val failed: Int = 0
 )
 
 /**
@@ -76,6 +77,7 @@ class OfflineMapDownloader(
                 MbTiles.create(file, safeName, TileMath.boundsString(centerLat, centerLon, radiusKm), minZoom, maxZoom)
                 val db = SQLiteDatabase.openOrCreateDatabase(file, null)
                 var done = 0
+                var failed = 0
                 var batch = 0
                 db.beginTransaction()
                 outer@ for (z in minZoom..maxZoom) {
@@ -84,7 +86,8 @@ class OfflineMapDownloader(
                     for (x in r.x0..r.x1) {
                         for (y in r.y0..r.y1) {
                             if (cancelled[id] == true) break@outer
-                            val data = fetchTile(z, x, y) ?: continue
+                            val data = fetchTile(z, x, y)
+                            if (data == null) { failed++; continue }
                             val yTms = (1 shl z) - 1 - y // MBTiles est en TMS (y inversé)
                             db.execSQL(
                                 "INSERT OR REPLACE INTO tiles (zoom_level, tile_column, tile_row, tile_data) VALUES (?,?,?,?)",
@@ -92,12 +95,16 @@ class OfflineMapDownloader(
                             )
                             done++
                             batch++
-                            if (batch >= 200) {
+                            if (batch >= 20) {
                                 db.setTransactionSuccessful()
                                 db.endTransaction()
                                 db.beginTransaction()
                                 batch = 0
-                                updateJob(DownloadJob(id, name, total, done, running = true))
+                                updateJob(DownloadJob(id, name, total, done, running = true, failed = failed))
+                                // taille visible en direct sur la carte
+                                kotlinx.coroutines.runBlocking {
+                                    dao.getById(id)?.let { dao.update(it.copy(tileCount = done, sizeBytes = file.length())) }
+                                }
                             }
                         }
                     }
@@ -105,6 +112,10 @@ class OfflineMapDownloader(
                 db.setTransactionSuccessful()
                 db.endTransaction()
                 db.close()
+
+                if (done == 0 && failed > 0) {
+                    throw IllegalStateException("Aucune tuile reçue ($failed échecs, dernière erreur: $lastFetchError)")
+                }
 
                 val wasCancelled = cancelled[id] == true
                 if (wasCancelled) {
@@ -117,7 +128,7 @@ class OfflineMapDownloader(
                             dao.update(entity.copy(tileCount = done, sizeBytes = file.length()))
                         }
                     }
-                    updateJob(DownloadJob(id, name, total, done, running = false))
+                    updateJob(DownloadJob(id, name, total, done, running = false, failed = failed))
                 }
             } catch (e: Exception) {
                 // en cas d'erreur, on ne laisse pas de carte partielle : fichier + entité supprimés
@@ -140,20 +151,33 @@ class OfflineMapDownloader(
         runCatching { File(entity.filePath).delete() }
     }
 
+    @Volatile
+    private var lastFetchError: String = "inconnue"
+
     private fun fetchTile(z: Int, x: Int, y: Int): ByteArray? {
-        repeat(2) {
+        // Miroirs OSM (politique d'utilisation : UA explicite requis) + secours.
+        val hosts = listOf(
+            "https://tile.openstreetmap.org",
+            "https://a.tile.openstreetmap.org",
+            "https://b.tile.openstreetmap.org",
+            "https://c.tile.openstreetmap.org"
+        )
+        for (host in hosts) {
             try {
-                val conn = URL("https://tile.openstreetmap.org/$z/$x/$y.png")
-                    .openConnection() as HttpURLConnection
-                conn.connectTimeout = 15_000
-                conn.readTimeout = 15_000
+                val conn = URL("$host/$z/$x/$y.png").openConnection() as HttpURLConnection
+                conn.connectTimeout = 12_000
+                conn.readTimeout = 12_000
                 conn.instanceFollowRedirects = true
-                conn.setRequestProperty("User-Agent", "CarteSignal/1.0 (Android; offline map downloader)")
-                if (conn.responseCode == 200) {
+                conn.setRequestProperty("User-Agent", "CarteSignal/1.4 (Android; offline map downloader; contact: local app)")
+                conn.setRequestProperty("Accept", "image/png,image/*")
+                val code = conn.responseCode
+                if (code == 200) {
                     return conn.inputStream.use { it.readBytes() }
                 }
+                lastFetchError = "HTTP $code ($host)"
                 conn.disconnect()
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                lastFetchError = e.message ?: e.javaClass.simpleName
             }
         }
         return null

@@ -344,7 +344,7 @@ private fun addDot(
 
 private fun dot(context: Context, color: Int, cache: MutableMap<Int, Drawable>): Drawable {
     cache[color]?.let { return it }
-    val size = (26 * context.resources.displayMetrics.density).toInt()
+    val size = (36 * context.resources.displayMetrics.density).toInt()
     val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
     val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = 0xFFFFFFFF.toInt() }

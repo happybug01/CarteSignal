@@ -511,6 +511,7 @@ fun SessionScreen(app: SignalMapApp) {
                         }
                         DetailLine(Icons.Default.Timer, "Échantillon toutes les ${app.repo.sessionSampleSeconds} s")
                         DetailLine(Icons.Default.Straighten, "Précision GPS du dernier point : ${lastS?.accuracy?.let { "±${it.toInt()} m" } ?: "—"}")
+                        DetailLine(Icons.Default.SignalCellularAlt, "Vitesse actuelle : ${Stats.formatSpeed(lastS?.speedKmh?.toDouble())}")
                         DetailLine(Icons.Default.Wifi, "$wifiCount scans Wi-Fi enregistrés")
                         DetailLine(Icons.Default.Bluetooth, "$btCount scans Bluetooth enregistrés")
                         lastS?.operator?.let { DetailLine(Icons.Default.SignalCellularAlt, "Opérateur : $it") }

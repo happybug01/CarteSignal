@@ -1,8 +1,8 @@
 {
-  "versionCode": 4,
-  "versionName": "1.3",
-  "apkUrl": "https://drive.usercontent.google.com/download?id=1KyVLQpIpEbmP1gR1cyUsO527MzVtRAkw&export=download&confirm=t",
-  "sha256": "489dba53b16cc45724c9342838e43bdd0885280e67778484ae21927c57ae4393",
-  "notes": "v1.3 : polices système grandes (fontScale) supportées partout, filtre par opérateur (multi-SIM/eSIM) dans la vue Sessions et le détail, opérateur détecté auto au démarrage des sessions, bouton téléchargement de carte actif (position pré-remplie).",
+  "versionCode": 5,
+  "versionName": "1.4",
+  "apkUrl": "https://drive.usercontent.google.com/download?id=1neBvWMhBwDsiVOKkcr32WkRRNFfpg07R&export=download&confirm=t",
+  "sha256": "049ea3c6ccb1dfa3f341bf7891cf8d787c3d924ab5083cbae141279837678f12",
+  "notes": "v1.4 : téléchargement de cartes fiable (miroirs OSM, progression en Mo en direct, erreurs affichées), fiche complète au tap sur un point (carte d'accueil ET détail de session), vitesse km/h (actuelle, moy., max) dans les sessions, grandes polices renforcées.",
   "sizeBytes": 6194042
 }
