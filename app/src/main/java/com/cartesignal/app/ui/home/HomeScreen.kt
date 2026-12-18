@@ -36,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
@@ -336,8 +337,14 @@ fun HomeScreen(app: SignalMapApp, onOpenSession: () -> Unit) {
             }
 
             if (sel != null) {
+                val scope = rememberCoroutineScope()
                 ModalBottomSheet(onDismissRequest = { vm.select(null) }) {
-                    SampleDetailSheet(sel)
+                    SampleDetailSheet(sel, onDelete = { sample ->
+                        scope.launch {
+                            app.repo.deleteSample(sample.id)
+                            vm.select(null)
+                        }
+                    })
                 }
             }
         }
@@ -345,7 +352,7 @@ fun HomeScreen(app: SignalMapApp, onOpenSession: () -> Unit) {
 }
 
 @Composable
-fun SampleDetailSheet(s: SampleEntity) {
+fun SampleDetailSheet(s: SampleEntity, onDelete: ((SampleEntity) -> Unit)? = null) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -381,6 +388,17 @@ fun SampleDetailSheet(s: SampleEntity) {
         s.batteryLevel?.let { lvl ->
             val charge = if (s.batteryCharging == true) " (charge)" else ""
             DetailRow("Batterie", "$lvl %$charge")
+        }
+        if (onDelete != null) {
+            androidx.compose.material3.OutlinedButton(
+                onClick = { onDelete(s) },
+                modifier = Modifier.fillMaxWidth(),
+                colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error
+                )
+            ) {
+                Text("Supprimer ce point")
+            }
         }
     }
 }

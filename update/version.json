@@ -1,8 +1,8 @@
 {
-  "versionCode": 6,
-  "versionName": "1.5",
-  "apkUrl": "https://drive.usercontent.google.com/download?id=1KsHdMVsrcofVT2GxPrYuKB7B_T6Hdjwe&export=download&confirm=t",
-  "sha256": "eb944845d47f6a2c6dea6af128eacc7087432c6d16683e195afc2d6f605bb19d",
-  "notes": "v1.5 : détection 5G corrigée (NSA : cellule NR connectée = 5G même si l'ancre est LTE, comme l'icône du téléphone et nPerf).",
-  "sizeBytes": 6194042
+  "versionCode": 7,
+  "versionName": "1.6",
+  "apkUrl": "https://drive.usercontent.google.com/download?id=12U868ph1bEfNS5Z5Eg56Wt8fe4ZyWASR&export=download&confirm=t",
+  "sha256": "af91d79b7ce5abfd7c2a4a23420fa5473b16e948c50d60fdd6e9290013c26b96",
+  "notes": "v1.6 : suppression d'un point individuel (bouton « Supprimer ce point » dans la fiche du point, sur les 2 cartes) avec recalcul automatique des stats de la session (distance, nb points, signal moyen). Filtre par opérateur déjà dispo (puces Tous/opérateur).",
+  "sizeBytes": 6210426
 }

@@ -69,6 +69,9 @@ interface SampleDao {
     @Query("UPDATE samples SET lat = :lat, lon = :lon WHERE id = :id")
     suspend fun updatePosition(id: Long, lat: Double, lon: Double)
 
+    @Query("DELETE FROM samples WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
     @Query("DELETE FROM samples WHERE sessionId = :sessionId")
     suspend fun deleteBySession(sessionId: Long)
 

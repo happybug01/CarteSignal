@@ -256,7 +256,12 @@ fun SessionDetailScreen(app: SignalMapApp, id: Long, onBack: () -> Unit) {
             // Fiche d'un point touché sur la carte
             if (selectedSample != null) {
                 ModalBottomSheet(onDismissRequest = { selectedSample = null }) {
-                    com.cartesignal.app.ui.home.SampleDetailSheet(selectedSample!!)
+                    com.cartesignal.app.ui.home.SampleDetailSheet(selectedSample!!, onDelete = { sample ->
+                        scope.launch {
+                            app.repo.deleteSample(sample.id)
+                            selectedSample = null
+                        }
+                    })
                 }
             }
 

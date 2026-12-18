@@ -6,7 +6,8 @@
 
 | Version | Fichier | Taille | SHA-256 | Lien direct |
 |---|---|---|---|---|
-| **1.5** (à jour) | `CarteSignal-1.5.apk` | 6 194 042 o | `eb944845d47f6a2c6dea6af128eacc7087432c6d16683e195afc2d6f605bb19d` | [télécharger](https://drive.usercontent.google.com/download?id=1KsHdMVsrcofVT2GxPrYuKB7B_T6Hdjwe&export=download&confirm=t) |
+| **1.6** (à jour) | `CarteSignal-1.6.apk` | 6 210 426 o | `af91d79b7ce5abfd7c2a4a23420fa5473b16e948c50d60fdd6e9290013c26b96` | [télécharger](https://drive.usercontent.google.com/download?id=12U868ph1bEfNS5Z5Eg56Wt8fe4ZyWASR&export=download&confirm=t) |
+| 1.5 (archive) | `CarteSignal-1.5.apk` | 6 194 042 o | `eb944845d47f6a2c6dea6af128eacc7087432c6d16683e195afc2d6f605bb19d` | [télécharger](https://drive.usercontent.google.com/download?id=1KsHdMVsrcofVT2GxPrYuKB7B_T6Hdjwe&export=download&confirm=t) |
 | 1.4 (archive) | `CarteSignal-1.4.apk` | 6 194 042 o | `049ea3c6ccb1dfa3f341bf7891cf8d787c3d924ab5083cbae141279837678f12` | [télécharger](https://drive.usercontent.google.com/download?id=1neBvWMhBwDsiVOKkcr32WkRRNFfpg07R&export=download&confirm=t) |
 | 1.3 (archive) | `CarteSignal-1.3.apk` | 6 194 042 o | `489dba53b16cc45724c9342838e43bdd0885280e67778484ae21927c57ae4393` | [télécharger](https://drive.usercontent.google.com/download?id=1KyVLQpIpEbmP1gR1cyUsO527MzVtRAkw&export=download&confirm=t) |
 | 1.2 (archive) | `CarteSignal-1.2.apk` | 6 177 626 o | `8f71dc0306280fabf2defd1cf839c55009fed6d0ec5dea68a97741024ad5f160` | [télécharger](https://drive.usercontent.google.com/download?id=1uPT6hvMJLiuN6wbIH14RmHyGjSPc0W5c&export=download&confirm=t) |

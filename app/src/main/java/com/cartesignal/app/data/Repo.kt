@@ -94,6 +94,25 @@ class Repo(
     suspend fun listSamplesBySession(id: Long) = db.sampleDao().listBySession(id)
 
     suspend fun sampleById(id: Long) = db.sampleDao().getByIdSuspend(id)
+
+    /** Supprime un point (ex. fausse position GPS) et recalcule les stats de sa session. */
+    suspend fun deleteSample(id: Long) {
+        val sample = db.sampleDao().getByIdSuspend(id) ?: return
+        db.sampleDao().deleteById(id)
+        val sid = sample.sessionId ?: return
+        val samples = db.sampleDao().listBySession(sid)
+        val stats = Stats.compute(samples)
+        db.sessionDao().getById(sid)?.let { sess ->
+            db.sessionDao().update(
+                sess.copy(
+                    distanceMeters = stats.distanceMeters,
+                    pointCount = stats.pointCount,
+                    avgDbm = stats.avgDbm,
+                    techBreakdown = Stats.breakdownToJson(stats.breakdown)
+                )
+            )
+        }
+    }
     suspend fun addWifi(list: List<WifiScanEntity>) { if (list.isNotEmpty()) db.wifiDao().insertAll(list) }
     suspend fun addBt(list: List<BtScanEntity>) { if (list.isNotEmpty()) db.btDao().insertAll(list) }
 
