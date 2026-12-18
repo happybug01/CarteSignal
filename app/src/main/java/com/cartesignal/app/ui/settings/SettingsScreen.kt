@@ -97,6 +97,7 @@ fun SettingsScreen(app: SignalMapApp) {
     }
 
     var mockGps by remember { mutableStateOf(app.repo.mockGpsEnabled) }
+    var antiJump by remember { mutableStateOf(app.repo.antiJumpEnabled) }
     var sampleSec by remember { mutableStateOf(app.repo.sessionSampleSeconds.toFloat()) }
     var wipeConfirm by remember { mutableStateOf(false) }
 
@@ -239,6 +240,23 @@ fun SettingsScreen(app: SignalMapApp) {
                         valueRange = 1f..10f,
                         steps = 8
                     )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Filtre anti-saut GPS", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Ignore les sauts de position impossibles (> ~360 km/h, ex. fausse position à l'étranger) pour ne pas gonfler les kilomètres.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = antiJump,
+                            onCheckedChange = {
+                                antiJump = it
+                                app.repo.antiJumpEnabled = it
+                            }
+                        )
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Se faire passer pour un GPS (position fictive)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)

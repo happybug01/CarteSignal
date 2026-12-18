@@ -29,6 +29,8 @@ data class SessionEntity(
     val avgDbm: Int? = null,
     /** JSON compact : {"5G":12,"4G":40,...} */
     val techBreakdown: String = "{}",
+    /** Distance ne comptant que les points avec info réseau + localisation crédible. */
+    val measuredDistanceMeters: Double = 0.0,
     val uniqueWifi: Int = 0,
     val uniqueBt: Int = 0,
     /** GPS ou TRANSPORT */

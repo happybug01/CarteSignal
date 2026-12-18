@@ -139,7 +139,7 @@ fun SessionScreen(app: SignalMapApp) {
         }
     }
 
-    val distance = remember(samples) { Stats.distanceOf(samples) }
+    val distance = remember(samples, app.repo.antiJumpEnabled) { Stats.distanceOf(samples, app.repo.antiJumpEnabled) }
     val elapsed = act?.let { now - it.startedAt } ?: 0L
 
     Scaffold(

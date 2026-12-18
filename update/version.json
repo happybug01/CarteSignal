@@ -1,8 +1,8 @@
 {
-  "versionCode": 7,
-  "versionName": "1.6",
-  "apkUrl": "https://drive.usercontent.google.com/download?id=12U868ph1bEfNS5Z5Eg56Wt8fe4ZyWASR&export=download&confirm=t",
-  "sha256": "af91d79b7ce5abfd7c2a4a23420fa5473b16e948c50d60fdd6e9290013c26b96",
-  "notes": "v1.6 : suppression d'un point individuel (bouton « Supprimer ce point » dans la fiche du point, sur les 2 cartes) avec recalcul automatique des stats de la session (distance, nb points, signal moyen). Filtre par opérateur déjà dispo (puces Tous/opérateur).",
+  "versionCode": 8,
+  "versionName": "1.7",
+  "apkUrl": "https://drive.usercontent.google.com/download?id=1vwvvQ8ewjiKPL-9Svol6XkvBvTQimOq0&export=download&confirm=t",
+  "sha256": "4047ec375bc634e223527bbc70e76e2bc2060fdd400aaba60747786926f53fd9",
+  "notes": "v1.7 : nouveau filtre anti-saut GPS (activable/désactivable dans Réglages, actif par défaut) qui ignore les sauts > ~360 km/h ; double distance affichée : totale et « mesurée » (uniquement quand info réseau + localisation GPS crédible).",
   "sizeBytes": 6210426
 }

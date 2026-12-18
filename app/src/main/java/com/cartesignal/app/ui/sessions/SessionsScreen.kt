@@ -128,6 +128,7 @@ private fun SessionCard(session: SessionEntity, onClick: () -> Unit, onDelete: (
             }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 MiniStat("${Stats.formatDistance(session.distanceMeters)}", "parcourus")
+                MiniStat("${Stats.formatDistance(session.measuredDistanceMeters)}", "mesurés")
                 MiniStat("$duration", "durée")
                 MiniStat("${session.pointCount}", "points")
                 MiniStat("${session.avgDbm?.let { "$it dBm" } ?: "—"}", "signal moy.")

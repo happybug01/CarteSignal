@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -109,7 +110,7 @@ fun SessionDetailScreen(app: SignalMapApp, id: Long, onBack: () -> Unit) {
     val tline = remember(s.mode, s.transportLineId) {
         if (s.mode == SessionMode.TRANSPORT || s.mode == SessionMode.TRANSPORT_AUTO) TransportData.lineById(context, s.transportLineId) else null
     }
-    val stats = remember(samples) { Stats.compute(samples) }
+    val stats = remember(samples, app.repo.antiJumpEnabled) { Stats.compute(samples, app.repo.antiJumpEnabled) }
     val date = SimpleDateFormat("dd MMM yyyy • HH:mm", Locale.FRANCE).format(Date(s.startedAt))
     val duration = if (s.endedAt != null) Stats.formatDuration(s.endedAt!! - s.startedAt) else "en cours"
 
@@ -192,16 +193,20 @@ fun SessionDetailScreen(app: SignalMapApp, id: Long, onBack: () -> Unit) {
             Text(date, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatCard("Distance", Stats.formatDistance(stats.distanceMeters), "km parcourus", Modifier.weight(1f))
+                StatCard("Distance", Stats.formatDistance(stats.distanceMeters), "totale", Modifier.weight(1f))
+                StatCard("Mesurée", Stats.formatDistance(stats.measuredDistanceMeters), "réseau + GPS", Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatCard("Durée", duration, null, Modifier.weight(1f))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatCard("Points", "${stats.pointCount}", null, Modifier.weight(1f))
-                StatCard("Signal moy.", stats.avgDbm?.let { "$it dBm" } ?: "—", "${stats.dominantTech} dominant", Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StatCard("Signal moy.", stats.avgDbm?.let { "$it dBm" } ?: "—", "${stats.dominantTech} dominant", Modifier.weight(1f))
                 StatCard("Vitesse moy.", Stats.formatSpeed(stats.avgSpeedKmh), null, Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatCard("Vitesse max", Stats.formatSpeed(stats.maxSpeedKmh), null, Modifier.weight(1f))
+                Spacer(Modifier.weight(1f))
             }
 
             // Répartition des technologies

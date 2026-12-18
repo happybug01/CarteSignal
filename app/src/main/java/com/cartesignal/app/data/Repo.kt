@@ -68,7 +68,7 @@ class Repo(
     /** Finalise une session : calcule km, dBm moyen, répartition des technos, Wi-Fi/BT croisés. */
     suspend fun endSession(id: Long) {
         val samples = db.sampleDao().listBySession(id)
-        val stats = Stats.compute(samples)
+        val stats = Stats.compute(samples, antiJumpEnabled)
         val wifi = db.wifiDao().uniqueCountBySession(id)
         val bt = db.btDao().uniqueCountBySession(id)
         val existing = db.sessionDao().getById(id) ?: return
@@ -77,6 +77,7 @@ class Repo(
                 active = false,
                 endedAt = System.currentTimeMillis(),
                 distanceMeters = stats.distanceMeters,
+                measuredDistanceMeters = stats.measuredDistanceMeters,
                 pointCount = stats.pointCount,
                 avgDbm = stats.avgDbm,
                 techBreakdown = Stats.breakdownToJson(stats.breakdown),
@@ -101,11 +102,12 @@ class Repo(
         db.sampleDao().deleteById(id)
         val sid = sample.sessionId ?: return
         val samples = db.sampleDao().listBySession(sid)
-        val stats = Stats.compute(samples)
+        val stats = Stats.compute(samples, antiJumpEnabled)
         db.sessionDao().getById(sid)?.let { sess ->
             db.sessionDao().update(
                 sess.copy(
                     distanceMeters = stats.distanceMeters,
+                    measuredDistanceMeters = stats.measuredDistanceMeters,
                     pointCount = stats.pointCount,
                     avgDbm = stats.avgDbm,
                     techBreakdown = Stats.breakdownToJson(stats.breakdown)
@@ -149,6 +151,11 @@ class Repo(
         get() = prefs.getInt(KEY_SESSION_SAMPLE_SEC, 2).coerceIn(1, 30)
         set(v) = prefs.edit().putInt(KEY_SESSION_SAMPLE_SEC, v).apply()
 
+    /** Filtre anti-saut GPS : ignore les déplacements > ~360 km/h (fausses positions). */
+    var antiJumpEnabled: Boolean
+        get() = prefs.getBoolean(KEY_ANTI_JUMP, true)
+        set(v) = prefs.edit().putBoolean(KEY_ANTI_JUMP, v).apply()
+
     var activeMapId: Long
         get() = prefs.getLong(KEY_ACTIVE_MAP, -1L)
         set(v) = prefs.edit().putLong(KEY_ACTIVE_MAP, v).apply()
@@ -158,5 +165,6 @@ class Repo(
         const val KEY_MOCK_GPS = "mock_gps"
         const val KEY_SESSION_SAMPLE_SEC = "session_sample_sec"
         const val KEY_ACTIVE_MAP = "active_map"
+        const val KEY_ANTI_JUMP = "anti_jump"
     }
 }

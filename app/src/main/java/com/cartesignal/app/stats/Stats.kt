@@ -22,13 +22,35 @@ object Stats {
         return 2 * EARTH_R * atan2(sqrt(a), sqrt(1 - a))
     }
 
-    /** Distance totale parcourue sur une liste d'échantillons ordonnés dans le temps. */
-    fun distanceOf(samples: List<SampleEntity>): Double {
+    /** Vitesse max crédible (m/s) ≈ 360 km/h : au-delà, c'est un saut GPS aberrant. */
+    private const val MAX_PLAUSIBLE_SPEED_MPS = 100.0
+    /** Précision GPS max crédible pour qu'un point compte comme « mesuré ». */
+    private const val MAX_PLAUSIBLE_ACCURACY_M = 100f
+
+    /** Un échantillon est « mesuré » s'il a une vraie info réseau ET une position GPS crédible. */
+    fun isMeasuredSample(s: SampleEntity): Boolean =
+        s.tech != Tech.NONE && s.tech != "UNKNOWN" && s.tech.isNotBlank() &&
+            (s.accuracy == null || s.accuracy <= MAX_PLAUSIBLE_ACCURACY_M)
+
+    /**
+     * Distance parcourue sur une liste d'échantillons ordonnés dans le temps.
+     * @param antiJump si true, ignore les segments dont la vitesse implicite dépasse
+     *        ~360 km/h (sauts GPS aberrants, ex. fausse position à l'étranger).
+     * @param onlyMeasured si true, ne compte que les segments entre échantillons « mesurés »
+     *        (info réseau + localisation crédible).
+     */
+    fun distanceOf(samples: List<SampleEntity>, antiJump: Boolean = false, onlyMeasured: Boolean = false): Double {
         var total = 0.0
-        for (i in 1 until samples.size) {
-            val a = samples[i - 1]
-            val b = samples[i]
-            total += haversineMeters(a.lat, a.lon, b.lat, b.lon)
+        var last: SampleEntity? = null
+        for (s in samples) {
+            if (onlyMeasured && !isMeasuredSample(s)) continue
+            val l = last
+            if (l == null) { last = s; continue }
+            val d = haversineMeters(l.lat, l.lon, s.lat, s.lon)
+            val dtSec = ((s.timestamp - l.timestamp) / 1000.0).coerceAtLeast(0.001)
+            val jump = antiJump && d / dtSec > MAX_PLAUSIBLE_SPEED_MPS
+            if (!jump) { total += d; last = s }
+            // si saut rejeté : on garde le dernier point accepted, le point aberrant est ignoré
         }
         return total
     }
@@ -63,6 +85,8 @@ object Stats {
 
     data class SessionStats(
         val distanceMeters: Double,
+        /** Distance ne comptant que les points avec info réseau + localisation crédible. */
+        val measuredDistanceMeters: Double = 0.0,
         val pointCount: Int,
         val avgDbm: Int?,
         val breakdown: Map<String, Int>,
@@ -71,12 +95,13 @@ object Stats {
         val maxSpeedKmh: Double? = null
     )
 
-    fun compute(samples: List<SampleEntity>): SessionStats {
+    fun compute(samples: List<SampleEntity>, antiJump: Boolean = false): SessionStats {
         val breakdown = techBreakdown(samples)
         val dominant = breakdown.maxByOrNull { it.value }?.key ?: Tech.NONE
         val speeds = samples.mapNotNull { it.speedKmh }
         return SessionStats(
-            distanceMeters = distanceOf(samples),
+            distanceMeters = distanceOf(samples, antiJump),
+            measuredDistanceMeters = distanceOf(samples, antiJump, onlyMeasured = true),
             pointCount = samples.size,
             avgDbm = avgDbm(samples),
             breakdown = breakdown,

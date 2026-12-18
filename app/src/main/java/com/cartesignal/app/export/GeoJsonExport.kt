@@ -78,6 +78,7 @@ object GeoJsonExport {
             sb.appendLine("Durée : ${Stats.formatDuration(session.endedAt - session.startedAt)}")
         }
         sb.appendLine("Distance : ${Stats.formatDistance(stats.distanceMeters)}")
+        sb.appendLine("Distance mesurée (réseau + GPS) : ${Stats.formatDistance(stats.measuredDistanceMeters)}")
         sb.appendLine("Points : ${stats.pointCount}")
         sb.appendLine("Signal moyen : ${stats.avgDbm?.let { "$it dBm" } ?: "n/d"}")
         sb.appendLine("Technologie dominante : ${stats.dominantTech}")
