@@ -1,8 +1,8 @@
 {
-  "versionCode": 8,
-  "versionName": "1.7",
-  "apkUrl": "https://drive.usercontent.google.com/download?id=1vwvvQ8ewjiKPL-9Svol6XkvBvTQimOq0&export=download&confirm=t",
-  "sha256": "4047ec375bc634e223527bbc70e76e2bc2060fdd400aaba60747786926f53fd9",
-  "notes": "v1.7 : nouveau filtre anti-saut GPS (activable/désactivable dans Réglages, actif par défaut) qui ignore les sauts > ~360 km/h ; double distance affichée : totale et « mesurée » (uniquement quand info réseau + localisation GPS crédible).",
-  "sizeBytes": 6210426
+  "versionCode": 9,
+  "versionName": "1.8",
+  "apkUrl": "https://drive.usercontent.google.com/download?id=1XpXwWUUKK_aLj3EmxPhwfkkhukriG7ns&export=download&confirm=t",
+  "sha256": "0473f5b712f30eb0486ac130b14ba3f39a5d701736b982dcb380260146470e87",
+  "notes": "v1.8 : correction du système de mise à jour — l'état « installation en cours » ne reste plus bloqué (réception du résultat PackageInstaller + vérification de la version installée + watchdog 90 s).",
+  "sizeBytes": 6210458
 }
