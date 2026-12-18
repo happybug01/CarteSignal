@@ -6,7 +6,8 @@
 
 | Version | Fichier | Taille | SHA-256 | Lien direct |
 |---|---|---|---|---|
-| **1.4** (à jour) | `CarteSignal-1.4.apk` | 6 194 042 o | `049ea3c6ccb1dfa3f341bf7891cf8d787c3d924ab5083cbae141279837678f12` | [télécharger](https://drive.usercontent.google.com/download?id=1neBvWMhBwDsiVOKkcr32WkRRNFfpg07R&export=download&confirm=t) |
+| **1.5** (à jour) | `CarteSignal-1.5.apk` | 6 194 042 o | `eb944845d47f6a2c6dea6af128eacc7087432c6d16683e195afc2d6f605bb19d` | [télécharger](https://drive.usercontent.google.com/download?id=1KsHdMVsrcofVT2GxPrYuKB7B_T6Hdjwe&export=download&confirm=t) |
+| 1.4 (archive) | `CarteSignal-1.4.apk` | 6 194 042 o | `049ea3c6ccb1dfa3f341bf7891cf8d787c3d924ab5083cbae141279837678f12` | [télécharger](https://drive.usercontent.google.com/download?id=1neBvWMhBwDsiVOKkcr32WkRRNFfpg07R&export=download&confirm=t) |
 | 1.3 (archive) | `CarteSignal-1.3.apk` | 6 194 042 o | `489dba53b16cc45724c9342838e43bdd0885280e67778484ae21927c57ae4393` | [télécharger](https://drive.usercontent.google.com/download?id=1KyVLQpIpEbmP1gR1cyUsO527MzVtRAkw&export=download&confirm=t) |
 | 1.2 (archive) | `CarteSignal-1.2.apk` | 6 177 626 o | `8f71dc0306280fabf2defd1cf839c55009fed6d0ec5dea68a97741024ad5f160` | [télécharger](https://drive.usercontent.google.com/download?id=1uPT6hvMJLiuN6wbIH14RmHyGjSPc0W5c&export=download&confirm=t) |
 | 1.1 (archive) | `CarteSignal-1.1.apk` | 6 177 626 o | `eb3ef8e1524f332fa2ce44d7051bfaf5d956021ad9ae23421bbc13554e330dff` | [télécharger](https://drive.usercontent.google.com/download?id=1VysjnguFfE9_zFssK5m3sk6cSo3ZcbQf&export=download&confirm=t) |
@@ -36,7 +37,7 @@ Design minimaliste (Jetpack Compose / Material 3), thème **clair/sombre automat
 ## Ce qui est enregistré
 
 - **Position GPS** (coordonnées, précision, vitesse)
-- **Signal cellulaire** : technologie (5G, 4G+, 4G, 3G, 2G), barres, dBm, RSRQ, SNR, opérateur, MCC-MNC, CID/TAC, itinérance
+- **Signal cellulaire** : technologie (5G, 4G+, 4G, 3G, 2G), barres, dBm, RSRQ, SNR, opérateur, MCC-MNC, CID/TAC, itinérance. **Détection 5G fiable** : une cellule NR connectée (NSA, comme l'icône 5G du téléphone) ou `dataNetworkType=NR` → 5G, même si l'ancre est en LTE — ne se trompe plus en « 4G+ » quand le téléphone affiche 5G.
 - **Scans Wi-Fi** (SSID, BSSID, fréquence, niveau) toutes les 30 s en session
 - **Scans Bluetooth BLE** (nom, adresse, RSSI, type) toutes les 60 s en session
 - **Batterie** au moment de chaque point

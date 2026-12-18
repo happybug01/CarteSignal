@@ -61,6 +61,16 @@ class SignalReader(context: Context) {
         }
         if (infos.isEmpty()) return registrationFallback(base)
 
+        // --- Détection 5G globale ---
+        // En 5G NSA, le téléphone s'ancre en LTE (dataNetworkType = LTE/LTE_CA) mais affiche 5G
+        // car une cellule NR est connectée en parallèle. On détecte donc le 5G globalement :
+        // dataNetworkType == NR, OU cellule NR enregistrée, OU cellule NR présente avec bon niveau.
+        val nrCells = infos.filterIsInstance<CellInfoNr>()
+        val bestNr = nrCells.maxByOrNull { nrDbm(it) }
+        val is5G = safeDataNetworkType() == TelephonyManager.NETWORK_TYPE_NR ||
+            nrCells.any { it.isRegistered } ||
+            (bestNr != null && bestNr.cellSignalStrength.level >= 3)
+
         // Choisit la meilleure cellule : priorité 5G > 4G > 3G > 2G, enregistrée de préférence
         var best: CellInfo? = null
         var bestScore = -1
@@ -78,19 +88,23 @@ class SignalReader(context: Context) {
                 best = info
             }
         }
-        val cell = best ?: return base
+        // En 5G, on lit les mesures sur la cellule NR si elle est dispo
+        val cell = if (is5G && bestNr != null) bestNr else best ?: return base
         return try {
-            readCell(cell, base)
+            readCell(cell, base, forceTech = if (is5G) Tech.NR else null)
         } catch (_: Exception) {
             base
         }
     }
 
-    private fun readCell(cell: CellInfo, base: SignalReading): SignalReading {
+    private fun nrDbm(cell: CellInfoNr): Int =
+        cell.cellSignalStrength.dbm.takeIf { it != Int.MAX_VALUE } ?: -140
+
+    private fun readCell(cell: CellInfo, base: SignalReading, forceTech: String? = null): SignalReading {
         val ss = cell.cellSignalStrength
         val dbm = ss.dbm.takeIf { it != Int.MAX_VALUE }
         val bars = ss.level.coerceIn(0, 4).takeIf { it > 0 } ?: levelFromDbm(dbm)
-        val tech = when (cell) {
+        val tech = forceTech ?: when (cell) {
             is CellInfoNr -> Tech.NR
             is CellInfoLte ->
                 // "4G+" = Carrier Aggregation. La constante NETWORK_TYPE_LTE_CA (19) n'est plus
@@ -133,7 +147,8 @@ class SignalReader(context: Context) {
     private fun registrationFallback(base: SignalReading): SignalReading {
         var tech = base.tech
         if (tech == Tech.NONE) {
-            tech = networkTypeToTech(safeNetworkType())
+            tech = networkTypeToTech(safeDataNetworkType()).takeIf { it != Tech.NONE }
+                ?: networkTypeToTech(safeNetworkType())
         }
         var dbm: Int? = null
         var bars = 0

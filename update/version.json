@@ -1,8 +1,8 @@
 {
-  "versionCode": 5,
-  "versionName": "1.4",
-  "apkUrl": "https://drive.usercontent.google.com/download?id=1neBvWMhBwDsiVOKkcr32WkRRNFfpg07R&export=download&confirm=t",
-  "sha256": "049ea3c6ccb1dfa3f341bf7891cf8d787c3d924ab5083cbae141279837678f12",
-  "notes": "v1.4 : téléchargement de cartes fiable (miroirs OSM, progression en Mo en direct, erreurs affichées), fiche complète au tap sur un point (carte d'accueil ET détail de session), vitesse km/h (actuelle, moy., max) dans les sessions, grandes polices renforcées.",
+  "versionCode": 6,
+  "versionName": "1.5",
+  "apkUrl": "https://drive.usercontent.google.com/download?id=1KsHdMVsrcofVT2GxPrYuKB7B_T6Hdjwe&export=download&confirm=t",
+  "sha256": "eb944845d47f6a2c6dea6af128eacc7087432c6d16683e195afc2d6f605bb19d",
+  "notes": "v1.5 : détection 5G corrigée (NSA : cellule NR connectée = 5G même si l'ancre est LTE, comme l'icône du téléphone et nPerf).",
   "sizeBytes": 6194042
 }
