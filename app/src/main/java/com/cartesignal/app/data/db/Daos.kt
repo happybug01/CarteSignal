@@ -72,6 +72,9 @@ interface SampleDao {
     @Query("DELETE FROM samples WHERE id = :id")
     suspend fun deleteById(id: Long)
 
+    @Query("SELECT COUNT(*) FROM samples")
+    suspend fun countAllSuspend(): Long
+
     @Query("DELETE FROM samples WHERE sessionId = :sessionId")
     suspend fun deleteBySession(sessionId: Long)
 

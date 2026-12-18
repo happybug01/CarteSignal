@@ -26,6 +26,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.cartesignal.app.SignalMapApp
+import kotlinx.coroutines.launch
 import com.cartesignal.app.ui.home.HomeScreen
 import com.cartesignal.app.ui.maps.OfflineMapsScreen
 import com.cartesignal.app.ui.session.SessionScreen
@@ -52,6 +53,50 @@ fun AppNav(app: SignalMapApp) {
     val backStack by nav.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
     val activeSession by app.repo.activeSession.collectAsStateWithLifecycle(null)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val showRestore by app.showRestorePrompt.collectAsStateWithLifecycle()
+    val restorePicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val res = com.cartesignal.app.backup.BackupRestore.restoreFromUri(
+                    context, uri, com.cartesignal.app.data.db.AppDatabase.SCHEMA_VERSION
+                )
+                if (res.isSuccess) {
+                    app.showRestorePrompt.value = false
+                    val nm = context.getSystemService(android.app.NotificationManager::class.java)
+                    val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { li ->
+                        android.app.PendingIntent.getActivity(context, 0, li, android.app.PendingIntent.FLAG_IMMUTABLE)
+                    }
+                    nm?.notify(4103, androidx.core.app.NotificationCompat.Builder(context, SignalMapApp.CHANNEL_UPDATE)
+                        .setSmallIcon(com.cartesignal.app.R.drawable.ic_stat_signal)
+                        .setContentTitle("Sauvegarde restaurée")
+                        .setContentText("Rouvre CarteSignal : ta carte est de retour.")
+                        .setAutoCancel(true)
+                        .setContentIntent(launch)
+                        .build())
+                    android.os.Process.killProcess(android.os.Process.myPid())
+                }
+            }
+        }
+    }
+    if (showRestore) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { app.showRestorePrompt.value = false },
+            title = { Text("Restaurer une sauvegarde ?") },
+            text = { Text("Cette installation est nouvelle. Si tu as enregistré un fichier carte-signal-backup-….zip (dans Téléchargements par ex.), choisis-le : toute ta carte (points, sessions, cartes offline) sera restaurée.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    restorePicker.launch(arrayOf("application/zip", "application/octet-stream"))
+                }) { Text("Choisir un .zip") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { app.showRestorePrompt.value = false }) { Text("Commencer vide") }
+            }
+        )
+    }
 
     Scaffold(
         bottomBar = {

@@ -22,7 +22,7 @@ import java.io.File
  */
 class Repo(
     private val app: SignalMapApp,
-    private val db: AppDatabase,
+    val db: AppDatabase,
     private val prefs: SharedPreferences
 ) {
     // ---- Flux réactifs ----
@@ -95,6 +95,8 @@ class Repo(
     suspend fun listSamplesBySession(id: Long) = db.sampleDao().listBySession(id)
 
     suspend fun sampleById(id: Long) = db.sampleDao().getByIdSuspend(id)
+
+    suspend fun sampleCount(): Long = db.sampleDao().countAllSuspend()
 
     /** Supprime un point (ex. fausse position GPS) et recalcule les stats de sa session. */
     suspend fun deleteSample(id: Long) {

@@ -28,6 +28,9 @@ class SignalMapApp : Application() {
     /** Thème : SYSTEM (suit l'OS), LIGHT ou DARK (choix manuel). */
     val themeMode = MutableStateFlow(loadThemeMode())
 
+    /** Vrai si une (ré)installation fraîche n'a trouvé aucune sauvegarde auto → invite à restaurer. */
+    val showRestorePrompt = MutableStateFlow(false)
+
     /** Résultats d'installation des mises à jour (PackageInstaller) — écoutés par l'UI. */
     val installEvents = kotlinx.coroutines.flow.MutableSharedFlow<com.cartesignal.app.update.InstallEvent>(extraBufferCapacity = 16)
 
@@ -43,6 +46,18 @@ class SignalMapApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        // Réinstallation de l'app : si une sauvegarde .zip existe dans
+        // Téléchargements/CarteSignal/, on la restaure AVANT d'ouvrir Room.
+        if (!prefs.contains(com.cartesignal.app.backup.BackupRestore.KEY_DB_INITIALIZED)) {
+            val restored = runCatching {
+                com.cartesignal.app.backup.BackupRestore.autoRestoreOnFreshInstall(
+                    this, prefs, com.cartesignal.app.data.db.AppDatabase.SCHEMA_VERSION
+                )
+            }.getOrDefault(false)
+            // rien trouvé en auto → on proposera à l'utilisateur de choisir le .zip
+            showRestorePrompt.value = !restored
+            prefs.edit().putBoolean(com.cartesignal.app.backup.BackupRestore.KEY_DB_INITIALIZED, true).apply()
+        }
         Configuration.getInstance().apply {
             load(this@SignalMapApp, prefs)
             userAgentValue = "CarteSignal/1.0 (Android, offline-first)"

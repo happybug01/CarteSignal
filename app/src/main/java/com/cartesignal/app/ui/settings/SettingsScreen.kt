@@ -7,6 +7,10 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import android.widget.Toast
+import android.app.NotificationManager
+import android.app.PendingIntent
+import androidx.core.app.NotificationCompat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -100,6 +104,22 @@ fun SettingsScreen(app: SignalMapApp) {
     var antiJump by remember { mutableStateOf(app.repo.antiJumpEnabled) }
     var sampleSec by remember { mutableStateOf(app.repo.sessionSampleSeconds.toFloat()) }
     var wipeConfirm by remember { mutableStateOf(false) }
+    var backupMsg by remember { mutableStateOf<String?>(null) }
+    var restoreConfirm by remember { mutableStateOf<android.net.Uri?>(null) }
+    val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) restoreConfirm = uri
+    }
+    val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val res = com.cartesignal.app.backup.BackupRestore.writeBackupToUri(context, app.repo, uri)
+                backupMsg = res.fold(
+                    onSuccess = { "Sauvegarde enregistrée (${com.cartesignal.app.backup.BackupRestore.BACKUP_DIR_REL} conseillé). À la réinstallation, l'app la restaurera automatiquement." },
+                    onFailure = { "Échec de la sauvegarde : ${it.message}" }
+                )
+            }
+        }
+    }
 
     val lastSample by app.repo.lastSample.collectAsStateWithLifecycle(null)
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -331,6 +351,26 @@ fun SettingsScreen(app: SignalMapApp) {
                         androidx.compose.material3.Icon(Icons.Default.Share, null)
                         Text("  Exporter tout (GeoJSON)")
                     }
+                    Button(
+                        onClick = {
+                            backupPicker.launch("carte-signal-backup-${System.currentTimeMillis()}.zip")
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        androidx.compose.material3.Icon(Icons.Default.Share, null)
+                        Text("  Sauvegarder (.zip)")
+                    }
+                    Text(
+                        "Le .zip contient toute ta carte (points, sessions, scans) + les cartes offline. Choisis le dossier Téléchargements/CarteSignal : à la réinstallation de l'app, la sauvegarde y est restaurée automatiquement.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(
+                        onClick = { restorePicker.launch(arrayOf("application/zip", "application/octet-stream")) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Restaurer une sauvegarde…")
+                    }
                     OutlinedButton(
                         onClick = { wipeConfirm = true },
                         modifier = Modifier.fillMaxWidth()
@@ -364,6 +404,51 @@ fun SettingsScreen(app: SignalMapApp) {
                 }
             }
         }
+    }
+
+    if (backupMsg != null) {
+        AlertDialog(
+            onDismissRequest = { backupMsg = null },
+            title = { Text("Sauvegarde") },
+            text = { Text(backupMsg!!) },
+            confirmButton = { TextButton(onClick = { backupMsg = null }) { Text("OK") } }
+        )
+    }
+
+    restoreConfirm?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { restoreConfirm = null },
+            title = { Text("Restaurer cette sauvegarde ?") },
+            text = { Text("Les données actuelles de l'app seront remplacées par celles du fichier .zip, puis l'app redémarrera.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    restoreConfirm = null
+                    scope.launch {
+                        val res = com.cartesignal.app.backup.BackupRestore.restoreFromUri(
+                            context, uri, com.cartesignal.app.data.db.AppDatabase.SCHEMA_VERSION
+                        )
+                        if (res.isSuccess) {
+                            // notifie puis tue le process : au prochain lancement Room ouvre la base restaurée
+                            val nm = context.getSystemService(NotificationManager::class.java)
+                            val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { li ->
+                                PendingIntent.getActivity(context, 0, li, PendingIntent.FLAG_IMMUTABLE)
+                            }
+                            nm?.notify(4103, NotificationCompat.Builder(context, com.cartesignal.app.SignalMapApp.CHANNEL_UPDATE)
+                                .setSmallIcon(com.cartesignal.app.R.drawable.ic_stat_signal)
+                                .setContentTitle("Sauvegarde restaurée")
+                                .setContentText("Rouvre CarteSignal : ta carte est de retour.")
+                                .setAutoCancel(true)
+                                .setContentIntent(launch)
+                                .build())
+                            android.os.Process.killProcess(android.os.Process.myPid())
+                        } else {
+                            backupMsg = "Restauration impossible : ${res.exceptionOrNull()?.message}"
+                        }
+                    }
+                }) { Text("Restaurer") }
+            },
+            dismissButton = { TextButton(onClick = { restoreConfirm = null }) { Text("Annuler") } }
+        )
     }
 
     if (wipeConfirm) {

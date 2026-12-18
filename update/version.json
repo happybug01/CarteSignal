@@ -1,8 +1,8 @@
 {
-  "versionCode": 9,
-  "versionName": "1.8",
-  "apkUrl": "https://drive.usercontent.google.com/download?id=1XpXwWUUKK_aLj3EmxPhwfkkhukriG7ns&export=download&confirm=t",
-  "sha256": "0473f5b712f30eb0486ac130b14ba3f39a5d701736b982dcb380260146470e87",
-  "notes": "v1.8 : correction du système de mise à jour — l'état « installation en cours » ne reste plus bloqué (réception du résultat PackageInstaller + vérification de la version installée + watchdog 90 s).",
-  "sizeBytes": 6210458
+  "versionCode": 10,
+  "versionName": "1.9",
+  "apkUrl": "https://drive.usercontent.google.com/download?id=1C9Jv9IC763j7P0IemuhVh1YXr1PE7flK&export=download&confirm=t",
+  "sha256": "89ee4bb08ebc1752cd89f36e24f52fdcee4b2d3c28eb1b87eb93d5749b798e3c",
+  "notes": "v1.9 : sauvegarde .zip de toute la carte (Réglages → Sauvegarder) + restauration à la réinstallation (auto si trouvée dans Téléchargements, sinon invite à choisir le .zip au premier lancement).",
+  "sizeBytes": 6226878
 }

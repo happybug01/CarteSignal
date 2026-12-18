@@ -28,6 +28,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun transportEventDao(): TransportEventDao
 
     companion object {
+        const val SCHEMA_VERSION = 4
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE sessions ADD COLUMN mode TEXT NOT NULL DEFAULT 'GPS'")
