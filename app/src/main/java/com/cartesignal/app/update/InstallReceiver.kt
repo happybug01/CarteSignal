@@ -25,6 +25,12 @@ class InstallReceiver : BroadcastReceiver() {
         val apkPath = intent.getStringExtra(UpdateManager.EXTRA_APK_PATH)
         val prefs = context.getSharedPreferences(SignalMapApp.PREFS_NAME, Context.MODE_PRIVATE)
         val nm = context.getSystemService(NotificationManager::class.java)
+        // avertit l'UI (écran Réglages) du résultat réel de l'installation
+        runCatching {
+            SignalMapApp.instance.installEvents.tryEmit(
+                com.cartesignal.app.update.InstallEvent(status, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE), expected, apkPath)
+            )
+        }
 
         when (status) {
             PackageInstaller.STATUS_SUCCESS -> {

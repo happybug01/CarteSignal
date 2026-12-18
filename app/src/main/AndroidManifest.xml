@@ -70,7 +70,11 @@
         <!-- Résultat de l'installation d'une mise à jour (PackageInstaller) -->
         <receiver
             android:name=".update.InstallReceiver"
-            android:exported="false" />
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.cartesignal.app.action.INSTALL_STATUS" />
+            </intent-filter>
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

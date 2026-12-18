@@ -16,6 +16,14 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
+/** Événement de résultat d'installation émis vers l'UI. */
+data class InstallEvent(
+    val status: Int,
+    val message: String?,
+    val expectedVersionCode: Long,
+    val apkPath: String?
+)
+
 /** Métadonnées d'une mise à jour publiées dans le fichier JSON distant. */
 data class UpdateInfo(
     val versionCode: Long,

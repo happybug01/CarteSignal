@@ -57,12 +57,42 @@ sealed interface UpdateState {
     data class Downloading(val progress: Float, val info: UpdateInfo) : UpdateState
     data class Ready(val apk: File, val info: UpdateInfo) : UpdateState
     data object Installing : UpdateState
+    data class Installed(val versionName: String, val versionCode: Long) : UpdateState
     data class Error(val msg: String) : UpdateState
 }
 
 class UpdateViewModel(private val app: SignalMapApp) : ViewModel() {
 
     val state = MutableStateFlow<UpdateState>(UpdateState.Idle)
+
+    init {
+        // Suit les résultats réels de l'installation (PackageInstaller) :
+        // l'état « Installation en cours » ne reste jamais bloqué.
+        viewModelScope.launch {
+            app.installEvents.collect { ev ->
+                when (ev.status) {
+                    android.content.pm.PackageInstaller.STATUS_SUCCESS -> {
+                        val installed = UpdateManager.installedVersionCode(app)
+                        if (ev.expectedVersionCode > 0 && installed >= ev.expectedVersionCode) {
+                            state.value = UpdateState.Installed(
+                                ev.expectedVersionCode.toString().let { "v$it" },
+                                ev.expectedVersionCode
+                            )
+                        } else {
+                            state.value = UpdateState.Error("Installation réussie mais version non vérifiée (installée: $installed, attendue: ${ev.expectedVersionCode}).")
+                        }
+                    }
+                    android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                        // l'OS affiche sa propre boîte de confirmation : on reste en « Installing »
+                        if (state.value !is UpdateState.Installed) state.value = UpdateState.Installing
+                    }
+                    else -> {
+                        state.value = UpdateState.Error(ev.message ?: "Installation échouée (code ${ev.status}).")
+                    }
+                }
+            }
+        }
+    }
 
     var updateUrl: String
         get() = app.prefs.getString(KEY_UPDATE_URL, UpdateManager.DEFAULT_UPDATE_URL)!!
@@ -112,11 +142,27 @@ class UpdateViewModel(private val app: SignalMapApp) : ViewModel() {
 
     private fun install(apk: File, info: UpdateInfo) {
         if (!UpdateManager.canInstallPackages(app)) {
-            state.value = UpdateState.Error("Autorise d'abord l'installation de packages depuis des sources inconnues.")
+            state.value = UpdateState.Error("Autorise d'abord l'installation de packages depuis des sources inconnues (Réglages système).")
             return
         }
-        UpdateManager.installApk(app, apk, info.versionCode)
+        runCatching { UpdateManager.installApk(app, apk, info.versionCode) }.onFailure {
+            state.value = UpdateState.Error("Lancement de l'installation impossible : ${it.message}")
+            return
+        }
         state.value = UpdateState.Installing
+        // Watchdog : si aucun résultat n'arrive (dialogue système manqué), on vérifie
+        // quand même la version installée après 90 s pour ne jamais rester bloqué.
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(90_000)
+            if (state.value is UpdateState.Installing) {
+                val installed = UpdateManager.installedVersionCode(app)
+                state.value = if (installed >= info.versionCode) {
+                    UpdateState.Installed("v${info.versionName}", info.versionCode)
+                } else {
+                    UpdateState.Error("Installation annulée ou non confirmée (version installée : $installed). Relance « Télécharger et installer ».")
+                }
+            }
+        }
     }
 
     companion object {
@@ -171,7 +217,8 @@ fun UpdateSection(app: SignalMapApp) {
                     Text("Téléchargement… ${(s.progress * 100).toInt()} %", style = MaterialTheme.typography.bodySmall)
                 }
                 is UpdateState.Ready -> Text("APK téléchargé et vérifié — installation…", style = MaterialTheme.typography.bodySmall)
-                is UpdateState.Installing -> Text("Installation en cours (confirme si l'OS le demande)…", style = MaterialTheme.typography.bodySmall)
+                is UpdateState.Installing -> Text("Installation en cours — confirme la boîte de dialogue système si elle apparaît…", style = MaterialTheme.typography.bodySmall)
+                is UpdateState.Installed -> Text("✓ Version ${s.versionName} installée et vérifiée — rouvre l'app pour en profiter.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                 is UpdateState.Error -> Text(s.msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 UpdateState.Idle -> {}
             }
@@ -236,6 +283,7 @@ fun UpdateSection(app: SignalMapApp) {
 private fun StatusChip(state: UpdateState) {
     val (text, color, icon) = when (state) {
         is UpdateState.UpToDate -> Triple("À jour", MaterialTheme.colorScheme.primary, Icons.Default.CheckCircle)
+        is UpdateState.Installed -> Triple("Installée", MaterialTheme.colorScheme.primary, Icons.Default.CheckCircle)
         is UpdateState.Available -> Triple("v${state.info.versionName}", MaterialTheme.colorScheme.tertiary, Icons.Default.Download)
         is UpdateState.Error -> Triple("Erreur", MaterialTheme.colorScheme.error, Icons.Default.Warning)
         else -> Triple("", MaterialTheme.colorScheme.onSurfaceVariant, Icons.Default.CheckCircle)

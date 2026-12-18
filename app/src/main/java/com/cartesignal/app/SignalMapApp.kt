@@ -28,6 +28,9 @@ class SignalMapApp : Application() {
     /** Thème : SYSTEM (suit l'OS), LIGHT ou DARK (choix manuel). */
     val themeMode = MutableStateFlow(loadThemeMode())
 
+    /** Résultats d'installation des mises à jour (PackageInstaller) — écoutés par l'UI. */
+    val installEvents = kotlinx.coroutines.flow.MutableSharedFlow<com.cartesignal.app.update.InstallEvent>(extraBufferCapacity = 16)
+
     fun setThemeMode(mode: ThemeMode) {
         prefs.edit().putString(KEY_THEME_MODE, mode.name).apply()
         themeMode.value = mode
